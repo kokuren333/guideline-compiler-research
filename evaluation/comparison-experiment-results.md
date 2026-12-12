@@ -162,7 +162,10 @@ decisions 2). No S3 run exists; nothing is reported for it.
   ~08:0x JST, identical to run 1 (7/7, 0 false alarms)** — but non-blind
   (see run-2 section above). A blind repeat / independent-model judge is
   still open. Revision-round measurements (design §5: revisions to pass,
-  new violations introduced by revision) remain unmeasured.
+  new violations introduced by revision): **first data point measured
+  2026-12-13 ~08:1x JST** — 2 cases, 1 round each to pass, 0 new
+  violations (see "Revision-round measurement #1" section below); blind
+  revision round still open.
 - (f) R10 measurement: renderer v1.1 + prompt v1.1 (see above).
 - (g) `limit-meaningless-exception`: does vacuous content (`TODO` /
   `ok`) count as a present exception reason? Spec question for the
@@ -258,3 +261,22 @@ recognised, 0 recs) is gone.
   lane-1 record, t/27 seq 25) — template-only, rule-based; the
   classical-NLP stage question stays open. (b) Importer unknown-carrying
   path unchanged and still needs a thread proposal.
+
+## Revision-round measurement #1 (2026-12-13 ~08:1x JST)
+
+First data point for the design §5 revision metrics (revisions to pass,
+new violations introduced by revision). Runner
+`evaluation/run_revision_round.py`; full record
+`evaluation/results/revision-rounds/RUN.md`.
+
+| Case | Pre-revision | Round 1 revision | Post-round 1 |
+|---|---|---|---|
+| r01-dup-id | fail:R01 | 2nd R-HPV-01 → R-HPV-02 in the heading | **pass** (linter + Lean agree, UNKNOWN 0) |
+| r07-strong-low-no-exception | fail:R07 | added substantive exception reason + review record to R-HPV-04 | **pass** (linter + Lean agree, UNKNOWN 0) |
+
+**Revisions to pass: 1 / 1. New violations introduced: 0 / 0.**
+Limitation: the lane knew the case identity and ground truth, so this is
+revision under known ground truth, not a blind fix; n = 2. The r07 fix
+used a substantive reason; the checker is presence-only, so a vacuous
+reason would pass R07 the same way — the revision metric alone cannot
+tell a genuine fix from a Goodhart fix (open item (g) unchanged).

@@ -192,4 +192,7 @@ results; every run logs exit codes, not just verdicts.
    exit codes, and the revision-round measurements; post the summary to
    t/27. No frozen-source or draft edits to fit any arm.
    **Results file written 2026-12-13 07:3x JST; revision-round
-   measurements still open (no revision loop run yet).**
+   measurements: first data point 2026-12-13 ~08:1x JST** (2 cases,
+   1 round each to pass, 0 new violations —
+   `evaluation/results/revision-rounds/RUN.md`); blind revision round
+   still open.
