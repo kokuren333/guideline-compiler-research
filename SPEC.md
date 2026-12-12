@@ -242,7 +242,7 @@ shows no axioms except `propext` for `applies_eq_true`.
   `.pass` on the frozen draft. Warnings: the 8 pre-existing unused-simp-arg
   linter warnings at `allStates_complete` remain (recorded above); no new
   warnings.
-  **Proved 2026-12-13 (kokuren-clone, lane 1; t/27 seq 10, commit to follow):** R10 formalised and wired into theorem H —
+  **Proved 2026-12-13 (kokuren-clone, lane 1; t/27 seq 10, Lean commit ad8fa1f):** R10 formalised and wired into theorem H —
   `AnswerStatus` (`Answered` / `Deferred reason`) and `QuestionStatus`
   added to the IR (`Guideline.questionStatuses`), `ReqAnswerStatus`
   (every frozen clinical question has a recorded status — answered, or
