@@ -295,6 +295,47 @@ shows no axioms except `propext` for `applies_eq_true`.
   extractor ever dropped the assay information. Spec not weakened:
   the topic vocabulary is the seq 12 proposal adopted as-is (naming
   was left open for discussion; none came).
+  **R09 — Ren decision: Conditional Keep (2026-12-13, Neon L1 judgment
+  brought back by Ren; recorded in t/27 seq 21):** proposal A is formally
+  adopted; the seq 16 application to the frozen data is ratified and NOT
+  reverted. The lane's procedure — reading ~1 hour of overnight silence as
+  "no objections = consent" — is explicitly NOT acceptable as a decision
+  procedure for frozen-fixture changes; seq 16 stands only as a provisional
+  application now ratified by this explicit decision. Going forward, frozen
+  data changes require explicit owner/L1 approval (or a stated minimum
+  review time) before application.
+  *Role definitions:* `population` is the target population; `appliesWhen`
+  is an extra applicability condition beyond the population; `topic` is the
+  R09 conflict-partition key (recommendations conflict only within the same
+  non-empty topic; `""` = unkeyed, conservative).
+  *MVP provisional encoding:* expressing mutual exclusivity per-recommendation
+  in `appliesWhen` (`pcrAssay ∧ ¬signalAssay`) is a provisional encoding of a
+  domain constraint (a property of the state space) pushed into individual
+  recommendation conditions. It is accepted for the 14-day MVP because it
+  advances without breaking theorem H's proof structure. When the assay set
+  grows (mRNA, methylation, cytology, ...), migrate to a state-space
+  constraint (`domainConstraints` / `validState`, e.g. `atMostOne
+  [pcrAssay, signalAssay, ...]`) or an `AssayType` enum (`assay == PCR`),
+  exploring only valid states — the per-recommendation `A ∧ ¬B ∧ ¬C ...`
+  form explodes as O(N²).
+  *Frozen-data modification policy:* text changes to frozen recommendations
+  are forbidden. Machine-readable field additions required by a schema
+  extension are allowed only with explicit owner/L1 approval, recorded in
+  SPEC.md with date + decider + thread reference.
+  *Known risk (highest priority):* `topic : String` can silently disable
+  R09 — if the extractor or an LLM spells the same intervention two ways
+  ("hpv-assay" vs "assay-method"), a real conflict is missed and `verify`
+  returns `.pass`. Theorem H is sound for the IR, but the clinical safety
+  guarantee leaks through the vocabulary. Mitigation after the MVP (or
+  extractor-side): bind the topic vocabulary to a closed enum / normalised
+  dictionary. Until then, the ANTITHESIS benchmark (005-G, 17 cases) is the
+  regression gate: it must keep catching a paraphrased intervention via the
+  topic key, and un-seen cases must keep failing where a conflict genuinely
+  exists (negative tests).
+  *Goodhart guard:* fixture changes that make `verify` pass must always be
+  accompanied by round-trip agreement (extractor output == frozen IR) and
+  by negative tests on un-seen cases; hand-completing a fixture to fit the
+  verifier empties the test of meaning.
 
   **Day 8–9 (2026-12-13, lane 1): extractor → Lean JSON importer, round-trip
   verified.** `lean/GuidelineCompiler/JsonImport.lean` parses extractor IR
@@ -537,6 +578,22 @@ Passing 30 normal + 100 violation cases does not mean a 0% error rate on general
 5. **Copyright.** Only our own verifier / DSL / code / synthetic test data are Apache-2.0. Do not relicense existing guideline text or figures. In the public repo: original DOI / PMID / URL + section identifier, our own structured data, minimal lawful quotation, our own fictitious test cases, and only material whose licence is confirmed. Structured data that reproduces large amounts of creative expression from a source also needs care. Check MeSH / commercial terminology licences individually.
 6. **Human expert review cannot be skipped.** Guideline creation involves evidence appraisal, patient / citizen values, conflict-of-interest management, and multi-profession review. A draft by one resident + many AI agents is not a formal clinical guideline. Building a research verifier + synthetic benchmark needs no real patient data. Confirm the host institution's research-ethics handling and publication policy before starting real work.
 7. **Lean formalisation cost.** Type definitions / required-field / reference checks / GRADE exception policy: low. Finite condition-expression semantics: low–mid. Conflict-checker soundness: mid. Completeness: mid. Free-text ↔ IR meaning preservation: very high. Complex recommendations with time / dose: high. General medical ontology: very high. Full GRADE formalisation: very high. MVP: Lean stdlib + minimal Mathlib is likely enough; guideline-specific types, semantics, conflict relations, and quality policy are our own design. Do not try to prove preservation of all natural-language meaning — restrict to a controlled grammar and finite condition expressions.
+8. **`topic : String` silently disables R09 (highest priority, Neon 2026-12-13).**
+   Free-text topic keys let a spelling variation ("hpv-assay" vs
+   "assay-method") make a real conflict invisible to the checker while
+   `verify` still passes. Mitigation: closed enum / normalised dictionary
+   for the topic vocabulary after the MVP (or extractor-side). Until then,
+   the ANTITHESIS benchmark is the regression gate (see §5.2 R09 record).
+9. **Goodhart on the frozen fixture (Neon 2026-12-13).** Hand-completing a
+   frozen fixture so `verify` passes empties the test. Guard: every fixture
+   change needs round-trip agreement (extractor output == frozen IR) and
+   negative tests on un-seen cases that must fail where a conflict
+   genuinely exists.
+10. **Assay growth explodes the per-recommendation encoding (Neon 2026-12-13).**
+    With 4–5 assay types, writing `A ∧ ¬B ∧ ¬C ∧ ¬D ...` in every
+    recommendation breaks down. Migrate to an `AssayType` enum or a global
+    `atMostOne` state-space constraint and explore only valid states
+    (see §5.2 R09 record).
 
 ## 10. Open questions for spec discussion (answer in the Quest 005 thread)
 
@@ -550,13 +607,18 @@ Passing 30 normal + 100 violation cases does not mean a 0% error rate on general
   `lean/GuidelineCompiler/Verifier.lean`.
 - Q1/Q7 (MVP scope / evidence set): answered for the MVP as "frozen as in §8
   (Day 1–2 freeze, t/27 seq 2), open to revision by discussion".
-- Q4 (conflict definition): answered for the MVP 2026-12-13 (t/27 seq 12
-  decision material, seq 15 implementation; no objections): a conflict
+- Q4 (conflict definition): answered for the MVP 2026-12-13 — proposal A
+  adopted by Ren's explicit decision (Neon L1 judgment, t/27 seq 21;
+  Conditional Keep: seq 16 application ratified, not reverted). A conflict
   requires the same intervention (topic key) in addition to opposite
   directions, same applicable state, and no priority relation; assay
   conditions are encoded in `appliesWhen` (proposal A), not in a priority
   relation (proposal B rejected — no priority exists between the two assay
-  recommendations). See §5.2 H for the implementation record.
+  recommendations; a priority entry could also hide a real conflict).
+  The "silence = consent" reading of the overnight thread is explicitly
+  not a decision procedure: frozen-data changes need explicit owner/L1
+  approval going forward. See §5.2 H for the implementation record and
+  the provisional-encoding note.
 
 Open questions (still undecided):
 

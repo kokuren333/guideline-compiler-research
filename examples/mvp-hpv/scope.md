@@ -32,6 +32,22 @@ The formal model has exactly these Boolean conditions. State space: 2^8 = 256.
 Notes:
 - `pcr_assay` and `signal_assay` are mutually exclusive in the model; the
   exclusivity is a model assumption to be recorded in the IR, not a medical claim.
+- **Program premise (Ren decision 2026-12-13, Neon L1 judgment; t/27 seq 21):**
+  in this screening programme, the PCR-based assay and the
+  signal-amplification assay are mutually exclusive:
+  `¬(pcr_assay ∧ signal_assay)` is an *operational premise*, not a logical
+  truth and not a medical claim. It is encoded provisionally
+  per-recommendation in `appliesWhen` (R-HPV-02: `pcrAssay ∧ ¬signalAssay`;
+  R-HPV-03: the mirror image) — see SPEC.md §5.2. When the assay set
+  grows, this moves to a state-space constraint (`domainConstraints` /
+  `validState`) or an `AssayType` enum.
+- **Guarantee-scope limit (silence states):** in the 64 of 256 states where
+  both `pcr_assay` and `signal_assay` are true, neither R-HPV-02 nor
+  R-HPV-03 applies and `conflictBool = false`. That is the draft's *silence*
+  about out-of-premise states, not a proof that no conflict exists there.
+  Those states are outside the verification guarantee scope. If the
+  programme ever uses both assays together, the `appliesWhen` encoding must
+  be revisited before relying on `verify`.
 - Age outside 30–60, menopause status, prior screening history beyond
   `overdue`, device type, and storage medium are NOT condition variables in the
   MVP. A recommendation that depends on them is out of scope and must be
