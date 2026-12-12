@@ -197,7 +197,14 @@ def questionsReferenced (questions : List String) (rs : List Recommendation) : B
 
 /-- R07: a strong recommendation on low / very-low certainty must carry a
     recorded exception reason and a review record. Presence and non-emptiness
-    only — never medical validity. -/
+    only — never medical validity.
+
+    KNOWN DEFECT (found by kokuren-duet, t/27 seq 5, 2026-12-13): this
+    function returns `true` for `Strong` + `Certainty.Unknown`, i.e. it
+    passes a recommendation whose certainty is unknown. That is wrong: an
+    unknown must be `pending`, not a pass. This function is kept ONLY for the
+    Day 3–4 smoke check in `MvpHpv.lean`; the verifier (`Verifier.lean`,
+    `gradeVerdict`) does NOT use it. Do not route any new check through it. -/
 def gradeExceptionOk (r : Recommendation) : Bool :=
   match r.strength, r.certainty with
   | .Strong, .Low => r.exceptionReason.isSome && r.reviewRecord.isSome

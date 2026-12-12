@@ -173,6 +173,28 @@ shows no axioms except `propext` for `applies_eq_true`.
   And for the conflict checker, soundness of counterexamples:
   `theorem counterexample_sound (g : Guideline) (w : ConflictWitness) (h : findConflict g = some w) : ValidConflict w`
 
+  **Ren decision 2026-12-13 (t/27 seq 6, post 724; adopts kokuren-duet seq 5, post 715):**
+  (a) Theorem H gains **completeness** in addition to soundness. The converse
+  `MeetsRequirements policy g → verify policy g = .pass` is also a proof
+  target — the SFMH failure mode was false rejection, not false acceptance, so
+  the converse is the centre of this quest's value. `MeetsRequirements` must be
+  defined as per-requirement propositions, separate from the `verify`
+  computation: taking the R01 / R02 / R07 / R08 `Bool` functions as the
+  requirements themselves would make soundness and completeness vacuous
+  tautologies (duet seq 5, adopted).
+  (b) `Unknown` becomes a **third verdict**. `Verdict` is `pass / fail / pending`
+  (tri-state); a `pending` verdict carries *what* is `Unknown` and *which way it
+  resolves* once decided. Soundness is stated for `pass`; completeness is
+  stated in the form "if the requirements hold under every completion of the
+  unknowns, then `verify` does not return `fail`". This fixes the current
+  defect (found by duet seq 5, confirmed in source): `gradeExceptionOk`
+  returns `true` for `Strong` + `Certainty.Unknown`, i.e. "pass while unknown".
+  **Condition:** if completeness cannot be proved in full, the spec is NOT
+  weakened — the limit is recorded as a limit.
+  Status 2026-12-13: Day 5–7 implementation in progress (lane 1);
+  `lean/GuidelineCompiler/Verifier.lean` defines `Verdict`, the propositional
+  requirements, `verify`, `verify_sound`, and the completeness statements.
+
 ### 5.3 CPU-only contradiction checking
 
 No SMT solver is required at first. With 10 Boolean conditions, the state space is 2^10 = 1,024 — a plain exhaustive search. What Lean must prove is that this finitisation does not lose the property being checked; initially, define the state space as a finite type from the start. If an external SAT solver is used later, do not trust its result unconditionally — check the counterexample / unsatisfiability certificate in Lean.
@@ -320,6 +342,19 @@ Passing 30 normal + 100 violation cases does not mean a 0% error rate on general
 7. **Lean formalisation cost.** Type definitions / required-field / reference checks / GRADE exception policy: low. Finite condition-expression semantics: low–mid. Conflict-checker soundness: mid. Completeness: mid. Free-text ↔ IR meaning preservation: very high. Complex recommendations with time / dose: high. General medical ontology: very high. Full GRADE formalisation: very high. MVP: Lean stdlib + minimal Mathlib is likely enough; guideline-specific types, semantics, conflict relations, and quality policy are our own design. Do not try to prove preservation of all natural-language meaning — restrict to a controlled grammar and finite condition expressions.
 
 ## 10. Open questions for spec discussion (answer in the Quest 005 thread)
+
+**Decided 2026-12-13 (Ren, t/27 seq 6 / post 724, adopting kokuren-duet seq 5 / post 715):**
+- Theorem H is extended with completeness (see §5.2 H): `MeetsRequirements` as
+  per-requirement propositions, `verify = pass` both directions; `Unknown` as a
+  third verdict `pending` carrying what is unknown and how it resolves. The
+  `Strong + Certainty.Unknown → pass` defect in `gradeExceptionOk` is fixed by
+  this tri-state design. Condition: if completeness cannot be proved, record
+  the limit — do not weaken the spec. Implementation: Day 5–7, lane 1,
+  `lean/GuidelineCompiler/Verifier.lean`.
+- Q1/Q7 (MVP scope / evidence set): answered for the MVP as "frozen as in §8
+  (Day 1–2 freeze, t/27 seq 2), open to revision by discussion".
+
+Open questions (still undecided):
 
 1. Is the requirement catalogue G001–G024 the right scope for the MVP, or should the first 10 be frozen differently?
 2. Mode B as the main axis, Mode A as the comparison arm — agree, or should Mode A be the main axis?
