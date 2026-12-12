@@ -1,3 +1,4 @@
 import GuidelineCompiler.GuidelineIR
 import GuidelineCompiler.MvpHpv
+import GuidelineCompiler.JsonImport
 import GuidelineCompiler.Verifier

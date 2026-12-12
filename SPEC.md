@@ -269,6 +269,27 @@ shows no axioms except `propext` for `applies_eq_true`.
   decision on the frozen MVP draft (assay condition vs priority/exception;
   frozen data untouched).
 
+  **Day 8–9 (2026-12-13, lane 1): extractor → Lean JSON importer, round-trip
+  verified.** `lean/GuidelineCompiler/JsonImport.lean` parses extractor IR
+  JSON back into `Guideline` (`parseGuideline`, with the frozen evidence
+  registry and question statuses passed in from `MvpHpv`, not from the
+  extractor output). Retention rule: unrecognised certainty strings become
+  `Certainty.Unknown` and are recorded in the result's `unknown` list,
+  together with the extractor's own top-level `unknown` list; values the IR
+  cannot represent (`direction` / `strength` `"unknown"`,
+  `{"unknown": ...}` condition expressions) are structural errors naming
+  the recommendation and field — nothing is silently dropped or invented.
+  Condition expressions recurse on an explicit fuel bound (max depth 64),
+  not a `partial def`. `evaluation/json-roundtrip.lean` imports the actual
+  extractor output for the frozen draft and checks it against the
+  hand-written `mvpGuideline`: 5 recommendations, 0 unknown fields,
+  `imported == mvpGuideline` is `true`, and `verify` agrees on both
+  (`fail ["R09: conflicting recommendations found"]` — the known R09
+  modelling issue, not a round-trip failure). `#print axioms` for all
+  importer definitions is `[propext]` / `[propext, Quot.sound]` only;
+  `sorry` / `admit` / custom axioms 0; clean `lake build` exit 0
+  (Lean 4.36.0). No new warnings. Extractor unit tests: 13/13 pass.
+
 ### 5.3 CPU-only contradiction checking
 
 No SMT solver is required at first. With 10 Boolean conditions, the state space is 2^10 = 1,024 — a plain exhaustive search. What Lean must prove is that this finitisation does not lose the property being checked; initially, define the state space as a finite type from the start. If an external SAT solver is used later, do not trust its result unconditionally — check the counterexample / unsatisfiability certificate in Lean.
