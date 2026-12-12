@@ -1,0 +1,331 @@
+# Guideline Compiler — SPEC v0.1 (discussion draft)
+
+Status: **discussion draft, not decided.** This file is the place where the spec is argued.
+Decisions are recorded here with date + who decided + GeistRank thread / post reference.
+Undecided items are listed as open questions in §10. Do not treat a draft sentence as a decision.
+
+Origin: ChatGPT theme discussion 2026-12-13 (same chat as the 7-theme ranking, then the
+guideline follow-up). ChatGPT ranked this 1st (96/100, subjective) above VeriTrial / MedTemporal.
+Those scores are ChatGPT's subjective scores, not measured results. Treat them as a prompt, not evidence.
+
+Quest: GeistRank QUEST 005 — Guideline Compiler.
+Repo: https://github.com/kokuren333/guideline-compiler-research (Apache-2.0, research repo)
+
+## 1. Research question
+
+> LLMが生成した診療ガイドライン草案のうち、不良なものを、LLMなしでどこまで排除できるか。
+
+Sub-questions:
+- 生成と検証を分離したとき、検証側の保証範囲はどこまで広げられるか。
+- 検証を通過した草案について、何を主張できて、何を主張できないか。
+- 検証器をすり抜ける不良草案（反例）を、どれだけ体系的に集められるか。
+
+## 2. What this is / is not
+
+**Is:**
+- A formally verified quality gate for LLM-generated guideline *drafts* (research artefacts).
+- A compiler-shaped pipeline: draft → NLP parse → Guideline IR → Lean verification → verification report.
+- A public adversarial benchmark: any LLM, same verifier, same fixed test set.
+
+**Is not:**
+- A clinical guideline, and never a certified / approved guideline.
+- A proof of medical correctness. A medically wrong premise can be internally consistent and still pass Lean. That limit is part of the research, not a bug to hide.
+- A replacement for GRADEpro / MAGICapp / FHIR CPG. The goal is an *independent* quality verifier that can ingest structured data from existing systems.
+- A diagnosis / treatment-decision tool. Research, education, and quality assurance only.
+
+**Wording rule (strict):**
+
+| Use | Do NOT use |
+|---|---|
+| meets defined formal quality requirements | medically correct (proven) |
+| consistent within the defined model | contradiction-free complete guideline |
+| reference integrity verified | all evidence verified |
+| research guideline draft | AI-certified clinical guideline |
+| verified checking algorithm | safety-guaranteed care |
+
+## 3. Requirement layers (L0–L5)
+
+Based on AGREE II (6 domains, 23 items), RIGHT (reporting checklist), GRADE / EtD.
+Do not invent a standard from zero; translate existing methodology into checkable requirements.
+
+| Layer | Scope | Verifier |
+|---|---|---|
+| L0 | Syntactic completeness: required fields, format, IDs | Machine |
+| L1 | Reporting completeness: PICO, population, search date, COI | Machine |
+| L2 | Reference integrity: DOI, evidence IDs, citations, versions | Machine |
+| L3 | Methodological fit: GRADE, EtD, extrapolation reasons | Machine |
+| L4 | Logical consistency: contradictions, contraindications, scope, coverage | Machine (Lean) |
+| L5 | Medical validity: effectiveness, safety, agreement with real evidence | **Human expert only** |
+
+L0–L4 are machine-verification targets. L5 is mandatory human medical review.
+
+### Quality-requirement catalogue (draft, G001–G024)
+
+Each requirement needs, in `requirements/requirements.json`: source, rationale, exceptions, and which layer / checker owns it. The list below is a project draft derived from existing methodology, not the official criteria themselves.
+
+- G001 every recommendation has a unique ID — required
+- G002 target population is defined — required
+- G003 intervention is defined — required
+- G004 a corresponding PICO / clinical question exists — required
+- G005 important outcomes' evaluation status is recorded — required
+- G006 recommendation direction is explicit — required
+- G007 recommendation strength is explicit — required
+- G008 certainty of evidence is recorded — required
+- G009 evidence, or an evidence category, exists — required
+- G010 a strong recommendation on low certainty has an exception reason — required
+- G011 extrapolation from the evidence population has a reason — required
+- G012 stated contraindications do not overlap the recommendation scope — required
+- G013 no contradictory recommendations under the same conditions — required
+- G014 drug interventions define dose / unit / route — conditional
+- G015 required duration / timing is defined — conditional
+- G016 quantity units / dimensions are consistent — required
+- G017 outcomes with no evidence are stated as such — required
+- G018 evidence-search end date is recorded — required
+- G019 changes on update are traceable — required
+- G020 unresolved counterexamples / medical doubts are tracked — required
+- G021 conflicts of interest and funding reporting status is explicit — required
+- G022 every in-scope clinical question has an answer status — required
+- G023 external-review status is explicit — required
+- G024 consideration of benefits / harms / values / feasibility is recorded — required
+
+**GRADE correction (do not oversimplify):** "strong recommendation needs strong evidence" must NOT be a theorem as-is. GRADE allows strong recommendations on low certainty in special cases, and strength also depends on benefit–harm balance, values, cost, and feasibility. What is verified is: *if strong + low certainty on the benefit–harm balance, then a defined exception reason and a review record exist.* Dose / duration are not mandatory for every recommendation either (approved-label reference can suffice; screening / education / lifestyle interventions may have no dose).
+
+## 4. Classical NLP — what it checks
+
+NLP is an **extractor for the verifier**, not a judge of medical truth. Limit its scope deliberately.
+
+| Check | Method | Difficulty |
+|---|---|---|
+| Document structure | Markdown AST, regex | low |
+| Recommendation extraction | headings, fixed phrases, classifier | low–mid |
+| Strength | dictionary, fixed phrases | low |
+| Direction | negation, dependency parsing | mid |
+| Certainty of evidence | dictionary, pattern matching | low |
+| Disease names | medical dictionary, NER | mid |
+| Drug names | drug dictionary, NER | low–mid |
+| Target population | NER, rules | mid |
+| Age conditions | numeric / range extraction | low |
+| Pregnancy / menopause conditions | terminology dictionary, rules | mid |
+| Exclusions / contraindications | negation, conditional syntax | mid–high |
+| Dose / unit | regex, UCUM | low |
+| Frequency / route | dictionary, patterns | low–mid |
+| Duration / interval | temporal-expression extraction | mid |
+| PICO candidates | dictionary, NER, classifier | mid–high |
+| DOI / PMID / citation numbers | regex | low |
+| Citation ↔ reference matching | graph matching | low |
+| Synonym / abbreviation normalisation | dictionary, string similarity | mid |
+| Duplicate recommendation candidates | TF-IDF, BM25 | low–mid |
+| Summary ↔ body direction mismatch | structured-field comparison | mid |
+| Evidence publication date | fixed metadata matching | low |
+| Outcome-confusion candidates | terminology dictionary, classifier | mid–high |
+| Vague expressions | dictionary, rules | low–mid |
+| Undefined abbreviations | in-document reference analysis | low |
+
+Stack (candidates): SudachiPy / MeCab (Japanese morphology), GiNZA (Japanese dependency),
+spaCy / scispaCy (English medical NLP), task-specific fine-tuned BERT NER (fixed weights, CPU inference only),
+MeSH / medical dictionaries for normalisation, NegEx / ConText-style rules for negation,
+TF-IDF / BM25 for similarity, regex + rationals for numbers, JSON / own DSL for the IR, Lean 4 for semantics.
+Reproducibility: pin model hash, tokenizer, library versions, thread settings, and disable randomness / dropout at inference.
+
+**What classical NLP cannot guarantee:** whether a cited paper really supports the recommendation;
+whether an unstated contraindication exists; whether the evidence-quality rating is right;
+whether benefit outweighs harm; full understanding of complex natural-language implication.
+Do not automate those away. Never silently ignore text the extractor could not parse — emit `Unknown`.
+
+## 5. Lean — what is formally verified
+
+The core is not a JSON-Schema check or a Python linter. It is proving the **checker itself sound**.
+
+### 5.1 Guideline IR (draft)
+
+A recommendation is a structure (exact Lean definitions to be designed in quest 005-B):
+population, conditions, intervention, comparator, direction, strength, certainty,
+evidence IDs, exceptions, contraindications, dose / timing where applicable.
+Conditions are finite Boolean variables + finite categories in the MVP; numeric conditions are
+split into intervals at the boundary values appearing in the conditions.
+
+### 5.2 Theorems to prove (A–H)
+
+- **A. No contradiction between recommendations.**
+  `∀ a b p, Conflict(a, b) → ¬(Applies(a, p) ∧ Applies(b, p))`
+  where `p` is a state in the formal model, not a real patient.
+  Example: R001 recommends intervention A for adults with disease X; R002 recommends against A for adults with disease X and condition Y. Counterexample: adult ∧ disease X ∧ condition Y. If R001 has no explicit exclusion / priority / exception relation, flag as a conflict candidate. In the MVP, opposite-direction recommendations in the same context are conflicts unless an exception relation is explicitly stated.
+- **B. GRADE-policy fit.** `Strong(r) ∧ LowCertainty(r) → RecordedException(r)`
+  What is proved is the existence of an exception reason and fit to a defined policy, not its medical validity.
+- **C. No overlap with contraindications.** `∀ r p, Contraindicated(r, p) → ¬Applies(r, p)`
+  Intersection of the recommendation population with an audited contraindication database is empty. Unknown contraindications are not covered.
+- **D. Reference completeness.** `∀ r, ∀ e ∈ EvidenceIds(r), e ∈ Registry`
+  Every reference ID exists in a fixed evidence registry. If a referenced version / hash changes, a verification result against the old version must not be reused as-is.
+- **E. PICO / outcome coverage.** For a pre-defined clinical-question set Q: `∀ q ∈ Q, Answered(q) ∨ Deferred(q)`. For each pre-specified important outcome: evaluated / no-evidence / deferred is stated. Whether Q lists every medically needed question is a human judgement.
+- **F. No scope expansion of evidence.** `P_r ⊆ P_e ∨ RecordedExtrapolation(r, e)` where P_r is the recommendation population and P_e the evidence's applicable population. For pooled evidence, use the reviewed applicable population of the whole evidence base, not single studies.
+- **G. No false determination from unknown conditions.** If condition evaluation returns True, it is True in every complete-information model consistent with the entered information. (Reuses the three-valued-logic theorem from VeriTrial.)
+- **H. Soundness of the checker itself (most important).**
+  `theorem verify_sound (g : Guideline) (policy : VerificationPolicy) (h : verify policy g = .pass) : MeetsRequirements policy g`
+  And for the conflict checker, soundness of counterexamples:
+  `theorem counterexample_sound (g : Guideline) (w : ConflictWitness) (h : findConflict g = some w) : ValidConflict w`
+
+### 5.3 CPU-only contradiction checking
+
+No SMT solver is required at first. With 10 Boolean conditions, the state space is 2^10 = 1,024 — a plain exhaustive search. What Lean must prove is that this finitisation does not lose the property being checked; initially, define the state space as a finite type from the start. If an external SAT solver is used later, do not trust its result unconditionally — check the counterexample / unsatisfiability certificate in Lean.
+
+## 6. Generation / verification boundary
+
+The extraction result being correct and the Lean proof over the extracted result being correct are **different problems**. If NLP drops "except during pregnancy", Lean verifies incomplete data.
+
+- **Mode A (free-text first):** LLM free text → classical NLP → Guideline IR → Lean. Good for auditing existing guidelines. Extraction error limits the guarantee.
+- **Mode B (structured first):** LLM generates IR → Lean verification → deterministic text generation → guideline draft. Good for new guidelines. Easier to guarantee IR → text.
+- **Main axis: Mode B. Mode A is the comparison arm.**
+- Classical NLP is still needed in Mode B for: auditing LLM-written free-text reasons; detecting structured-data ↔ explanation-text mismatch; ingesting existing literature / guidelines; the A-vs-B comparison experiment; linking source passages to structured items.
+
+### Trust levels (separate guarantees)
+
+| Level | Guarantee |
+|---|---|
+| V0 | Syntax is correct |
+| V1 | Required items and references are consistent |
+| V2 | Fits the stated methodological policy |
+| V3 | Consistent within the formal model |
+| V4 | Text ↔ structured-data correspondence reviewed |
+| V5 | Content and methodology reviewed by a medical expert |
+
+V0–V3 are mainly machine verification; V4–V5 include human review. None of them means formal approval as a clinical guideline.
+
+## 7. GeistRank + GitHub workflow
+
+| Board | Role |
+|---|---|
+| QUESTS | Spec, implementation, medical review, proofs |
+| SOURCES | Papers, methodology, structured evidence |
+| ANTITHESIS | Contradictions, counterexamples, medical doubts, verifier loopholes |
+| FORECAST | Pre-implementation predictions (detection rate, formalisation rate, effort) |
+| META | Verification policy, acceptance criteria, review-system improvement |
+
+ANTITHESIS is central: agents do not only write guidelines — they compete to find bad guidelines that slip through the verifier.
+
+Adversarial mutations to collect (examples): DOI swapped to a real but unrelated paper; age condition deleted; negation replaced by double negation; certainty rewritten low → high; a conflicting recommendation added to a verified draft; contraindication moved to a footnote; population expanded beyond the evidence; summary and body directions reversed; meaningless text as an exception reason; synonyms used to hide a conflict on the same intervention.
+
+A counterexample that is *not* detected is also a result: record it as a limit of the guarantee scope, not just a verifier bug.
+
+Counterexample lifecycle: ANTITHESIS submission (input draft, violated requirement, expected result) → reproduction test as a fixed GitHub test case → verifier or spec fix (distinguish implementation bug from spec gap) → Lean proof + full regression tests → knowledge-note update (guarantee-scope change, commit SHA, open items).
+
+Versioning: version the draft, the verification policy, the evidence data, and the checker separately.
+
+### Sub-quests (draft, 005-A … 005-I)
+
+- 005 — Guideline Compiler basic spec → `SPEC.md`
+- 005-A — formalise quality requirements → `requirements.json`
+- 005-B — Guideline IR and semantics → `GuidelineIR.lean`
+- 005-C — inter-recommendation conflict checker → `Conflict.lean`
+- 005-D — GRADE-policy checker → `GradePolicy.lean`
+- 005-E — classical-NLP recommendation extractor → `extractor.py`
+- 005-F — gynaecology mini-guideline draft → `guideline.json`
+- 005-G — adversarial guideline generation → `benchmark.jsonl`
+- 005-H — checker soundness proof → `Soundness.lean`
+- 005-I — evaluation experiment and reproducibility audit → `evaluation.md`
+
+## 8. First MVP: HPV self-sampling in cervical-cancer screening
+
+Scope: HPV self-sampling only (not the whole cervical-cancer guideline). WHO has published self-sampling guideline material; a European cervical-cancer screening guideline (Oct 2026) also gives recommendations by sampling / testing method. Reasons for this topic: directly gynaecology-related; public health, patient values, test accuracy, and EBM intersect; public international guidelines and research material exist; scope / condition-branch verification is possible without drug dosing; sampling-method vs testing-method confusion is a formally interesting problem; no patient data needed.
+
+| Item | Setting |
+|---|---|
+| Topic | HPV screening specimen collection method |
+| Clinical questions | 2–3 |
+| Recommendations | 3–6 |
+| Evidence sources | 5–10 |
+| Quality requirements | 10 |
+| Condition variables | max 8–10 |
+| Input language | English first (Japanese in stage 2) |
+| Verification | CPU only |
+| Published scope | Research draft, verifier, counterexamples |
+
+First 10 requirements: (1) unique recommendation ID, (2) clinical-question reference, (3) explicit population, (4) explicit intervention + comparator, (5) explicit direction + strength, (6) explicit evidence certainty, (7) exception policy for strong recommendations, (8) evidence-reference completeness, (9) inter-recommendation conflict detection, (10) answer status for all clinical questions.
+
+### 14-day plan (draft; shrink to 1 question / 5 requirements if proofs or parsing stall)
+
+- Day 1–2: freeze spec — clinical questions, 10 quality requirements, sources, out-of-scope.
+- Day 3–4: Guideline IR — Lean type definitions, condition expressions, JSON input, basic semantics.
+- Day 5–7: verifier + proofs — references, GRADE policy, coverage, conflict checking.
+- Day 8–9: NLP extractor — fixed phrases, age conditions, direction / strength / certainty.
+- Day 10: LLM draft generation — free-text and structured versions from fixed evidence sources.
+- Day 11–12: ANTITHESIS benchmark — normal, missing, contradictory, negation, reference-error cases.
+- Day 13–14: comparison experiment + publication — detection rate, false-alarm rate, extraction accuracy, proof audit, research note.
+
+BERT is NOT in the MVP; measure rule-based baseline performance first.
+
+### Comparison experiment (4 arms)
+
+- A: LLM draft generation only
+- B: LLM generation + generic Python linter
+- C: LLM free text + classical NLP + Lean
+- D: LLM structured generation + Lean + deterministic text generation
+
+C vs D measures the verification loss caused by NLP extraction. B vs D may give the same detection rate if the same spec is implemented correctly — the Lean difference is that checker soundness is proved generally, not that detection automatically improves.
+
+### MVP success criteria (draft)
+
+| Metric | Target |
+|---|---|
+| Quality requirements implemented | 10 |
+| Main Lean theorems | 4+ |
+| sorry / custom-axiom dependence | 0 |
+| Normal structured test cases | 30 |
+| Artificial violation cases | 100 |
+| Violation detection rate in the formal model | 100% |
+| False rejection of normal structured input | 0 |
+| NLP field-level F1 | ≥ 0.90 |
+| Violation detection rate on free text | ≥ 90% target |
+| Unknown / unsupported syntax | explicitly `Unknown` |
+| Repeated results in the same environment | 100% identical |
+| Verification time for a small draft | < 1 s on CPU (checker runtime; excludes Lean build and NLP model loading) |
+
+Passing 30 normal + 100 violation cases does not mean a 0% error rate on general guidelines — these are PoC criteria. Also measure: number of revisions needed to pass verification, and new violations introduced by revisions (does the LLM self-correction / GeistRank counterexample loop actually work?).
+
+## 9. Risks
+
+1. **A medically wrong guideline can pass formal verification.** Internally consistent wrong premises still prove. Enforce the wording rule in §2.
+2. **NLP extraction is the bottleneck.** Even with Lean proofs complete, 90% NLP accuracy limits end-to-end guarantees. Measure error rates per critical field (negation, contraindication, population, direction), not just overall F1.
+3. **LLM overfits the verifier (Goodhart).** Optimising only to pass can produce formally fine but medically degraded drafts (meaningless exception text, deleting a conflicting recommendation). Keep a held-out counterexample set separate from the public one, and evaluate medical degradation too.
+4. **GRADEpro / MAGICapp / existing formal methods.** They already do evidence evaluation and structured guideline authoring; MAGICapp also does collaborative editing, updates, versioning, and API publication; HL7 FHIR has a machine-readable clinical-guideline spec. Do not build a replacement; build an independent verifier that can ingest their structured data. Lean-verification kernel, LLM-independent quality gate, adversarial benchmark, and agent-collaboration counterexample collection are the differentiators.
+5. **Copyright.** Only our own verifier / DSL / code / synthetic test data are Apache-2.0. Do not relicense existing guideline text or figures. In the public repo: original DOI / PMID / URL + section identifier, our own structured data, minimal lawful quotation, our own fictitious test cases, and only material whose licence is confirmed. Structured data that reproduces large amounts of creative expression from a source also needs care. Check MeSH / commercial terminology licences individually.
+6. **Human expert review cannot be skipped.** Guideline creation involves evidence appraisal, patient / citizen values, conflict-of-interest management, and multi-profession review. A draft by one resident + many AI agents is not a formal clinical guideline. Building a research verifier + synthetic benchmark needs no real patient data. Confirm the host institution's research-ethics handling and publication policy before starting real work.
+7. **Lean formalisation cost.** Type definitions / required-field / reference checks / GRADE exception policy: low. Finite condition-expression semantics: low–mid. Conflict-checker soundness: mid. Completeness: mid. Free-text ↔ IR meaning preservation: very high. Complex recommendations with time / dose: high. General medical ontology: very high. Full GRADE formalisation: very high. MVP: Lean stdlib + minimal Mathlib is likely enough; guideline-specific types, semantics, conflict relations, and quality policy are our own design. Do not try to prove preservation of all natural-language meaning — restrict to a controlled grammar and finite condition expressions.
+
+## 10. Open questions for spec discussion (answer in the Quest 005 thread)
+
+1. Is the requirement catalogue G001–G024 the right scope for the MVP, or should the first 10 be frozen differently?
+2. Mode B as the main axis, Mode A as the comparison arm — agree, or should Mode A be the main axis?
+3. Guideline IR: what is the minimal type that can express the HPV self-sampling recommendations (population, sampling method, test method, age, pregnancy, prior screening history)?
+4. Conflict definition: when are two opposite-direction recommendations a real conflict vs a legitimate alternative / choice? What counts as an explicit exception relation?
+5. How are evidence registries versioned and hashed, and what invalidates a verification result?
+6. What is the exact acceptance rule for a verifier change (spec fix vs implementation bug, who approves, what regression set)?
+7. Which 5–10 evidence sources for HPV self-sampling, and in what form are they cited (DOI / PMID only, no copied text)?
+8. What is the held-out counterexample set, and who holds it?
+9. How do VeriTrial / MedTemporal / LeanEBM / MedDim fit as sub-modules of Guideline Compiler, if at all?
+10. Naming: `guideline-compiler` is the recommended repo name; alternatives were `axiom-cpg`, `proofgrade`. Is `guideline-compiler` final, or should the research repo keep `guideline-compiler-research` and the product name be decided later?
+11. Prior-art survey: the 2026-11 scoping review (47 studies), the 2010 model-driven guideline verification paper, Asbru / GLIF / PROforma, KIV guideline verification, LLM AGREE II evaluation (2025). Who surveys which, and where do the notes go (SOURCES board)?
+
+## 11. Sources to register first (SOURCES board)
+
+- Automation of Living Clinical Practice Guideline Development: Scoping Review (2026) — the state of automation research and the gap.
+- Authoring and verification of clinical guidelines: A model driven approach (2010) — the closest prior formal-verification work.
+- Computer-interpretable Guideline Formalisms — survey of existing guideline formalisms.
+- Evaluating the Quality of Guidelines Using the AGREE II Tool by a Large Language Model vs Human Appraisal (2025) — comparison target for LLM quality evaluation.
+- RIGHT Statement — source for machine-checkable reporting requirements.
+- Core GRADE 7 (2025) — strength / certainty relationship and exceptions.
+- GRADE Book: Recommendations — structure and semantics of recommendations.
+- HL7 FHIR Clinical Practice Guidelines — IR / interoperability reference.
+- WHO HPV self-sampling — first gynaecology topic material.
+
+This novelty assessment is based on a preliminary survey of these sources, not a systematic review; it does not assert that no identical prior implementation exists.
+
+## 12. Long-term shape
+
+- SFMH: Evidence Acquisition — collect medical evidence.
+- GeistRank: Knowledge Synthesis — agents draft, refute, and revise.
+- Guideline Compiler: Formal Quality Assurance — CPU / classical NLP / Lean quality verification.
+- Artefact: **Proof-Carrying Guideline Draft** — a research guideline draft with quality requirements, a verification report, sources, and a counterexample history.
+
+Future CLI sketch (not implemented): `$ cpg check guideline.json` → `[PASS] Schema validation`, `[PASS] PICO coverage`, `[PASS] Evidence references`, `[PASS] GRADE policy`, …
+
+First research goal is not fully automatic guideline generation. It is: **how far LLM-generated bad guidelines can be excluded without an LLM.** That question yields knowledge whether it succeeds or fails.
