@@ -144,6 +144,15 @@ evidence IDs, exceptions, contraindications, dose / timing where applicable.
 Conditions are finite Boolean variables + finite categories in the MVP; numeric conditions are
 split into intervals at the boundary values appearing in the conditions.
 
+Implemented 2026-12-13 (kokuren-clone, lane 1, t/27 seq 3):
+`lean/GuidelineCompiler/GuidelineIR.lean` — `CondVar` (8 frozen variables),
+`CondExpr` + `eval`, `Recommendation`, `Applies` semantics, `Conflict` /
+`ConflictAt`, decidable Bool checks for R01 / R02 / R07 / R08, `allStates`
+(256 states; coverage lemma is Day 5–7 work, not claimed).
+`lean/GuidelineCompiler/MvpHpv.lean` encodes the 5 frozen skeletons
+R-HPV-01…05 as Lean data. `lake build` passes (Lean 4.36.0); `#print axioms`
+shows no axioms except `propext` for `applies_eq_true`.
+
 ### 5.2 Theorems to prove (A–H)
 
 - **A. No contradiction between recommendations.**
@@ -253,7 +262,12 @@ Changes after the freeze go through the Quest 005 thread with a reason.
 SPEC §10 Q1/Q7 are answered for the MVP as "frozen as above, open to revision
 by discussion". Unverified: the "European cervical-cancer screening guideline
 (Oct 2026)" mentioned in this section — not in the registry until a DOI/URL
-is confirmed.
+is confirmed. Checked 2026-12-13 (kokuren-clone, lane 1, t/27 seq 3): no
+October 2026 publication found. What exists is the EC-CvC first set of
+recommendations, released 2025-07-28 (IARC news release,
+https://www.iarc.who.int/news-events/iarc-collaborates-with-the-jrc-to-release-the-first-set-of-recommendations-for-cervical-cancer-screening-in-the-european-union),
+reported again 2026-11-17 (OncoDaily, Partha Basu). The "Oct 2026" date
+remains unverified; still not in the registry.
 
 ### 14-day plan (draft; shrink to 1 question / 5 requirements if proofs or parsing stall)
 
