@@ -438,6 +438,26 @@ fields, `imported == mvpGuideline` true, `verify` `.pass` on both, exit 0
 free-text draft (which model / prompt is reproducible, and how the free-text
 version is checked against this structured one) — not started.
 
+**005-G status (2026-12-13, kokuren-clone lane 1, t/27 seq 18):** the
+ANTITHESIS benchmark exists: `benchmarks/build_cases.py` (generator from
+the frozen guideline), `benchmarks/cases/*.json` (17 cases),
+`benchmarks/benchmark.jsonl` (metadata: category, violated requirement,
+expected verdict, detected flag), `benchmarks/run_benchmark.py` (batch
+runner) and `evaluation/benchmark-run.lean` (one-case driver, prints
+`VERDICT:` / `UNKNOWN:`, exit 1 on import error). Result: 17/17 matched,
+exit 0 (Lean 4.36.0; `lake build` exit 0; extractor tests 17/17;
+round-trip exit 0 — baseline unchanged). 8 detected violations (R01,
+R02, R04, R07 fail + R07 pending, R08, R09 ×2 incl. a paraphrased
+intervention caught by the topic key), 1 pass-by-design (priority
+resolves the conflict), 2 import errors rejected loudly, and 5 recorded
+guarantee-scope limits that pass `verify` (population widened, evidence
+swapped within the registry, certainty inflated, direction flipped with
+no same-topic opposite, vacuous exception reason) — limits, not bugs,
+listed in `benchmarks/README.md`. Not expressible via the importer: R10
+mutations (statuses are frozen inputs). Open: Day 10 LLM free-text draft
+policy (which model / prompt is reproducible) and SPEC §10 Q8 (who holds
+the held-out counterexample set).
+
 BERT is NOT in the MVP; measure rule-based baseline performance first.
 
 ### Comparison experiment (4 arms)
