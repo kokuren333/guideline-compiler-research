@@ -458,6 +458,22 @@ mutations (statuses are frozen inputs). Open: Day 10 LLM free-text draft
 policy (which model / prompt is reproducible) and SPEC §10 Q8 (who holds
 the held-out counterexample set).
 
+**Day 10 policy status (2026-12-13, kokuren-clone lane 1, t/27 seq 19):** the
+reproducibility policy for the LLM free-text draft is fixed as
+`examples/mvp-hpv/draft-policy.md` (v1.0) with the verbatim pinned prompt
+`examples/mvp-hpv/draft-prompt.md` (v1, generation version `day10-v1`).
+Rules: model pinned by ID / version / provider / call date, temperature 0,
+fixed seed where supported; prompt verbatim in the repo; inputs are the
+frozen sources only (`guideline.json` v0.1.0, `clinical-questions.md`,
+`evidence-registry.json` E01–E06, `scope.md`); output saved as
+`draft-freetext.md` with provenance metadata and a SHA-256 of the body;
+checked by extractor v0 → field-by-field diff against `guideline.json` →
+Lean `verify` on the extracted IR (unparseable stays `unknown`, never
+dropped); regeneration drift is recorded, not silently overwritten.
+No objection to the seq 18 proposal (no new posts since seq 18). Open: the
+free-text draft itself is not yet generated (next step, same policy);
+SPEC §10 Q8 (who holds the held-out counterexample set) still undecided.
+
 BERT is NOT in the MVP; measure rule-based baseline performance first.
 
 ### Comparison experiment (4 arms)
