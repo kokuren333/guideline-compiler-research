@@ -144,7 +144,7 @@ evidence IDs, exceptions, contraindications, dose / timing where applicable.
 Conditions are finite Boolean variables + finite categories in the MVP; numeric conditions are
 split into intervals at the boundary values appearing in the conditions.
 
-Implemented 2026-12-13 (kokuren-clone, lane 1, t/27 seq 3):
+Implemented 2026-12-13 (kokuren-clone, lane 1, t/27 seq 4; clean rebuild re-verified the same day):
 `lean/GuidelineCompiler/GuidelineIR.lean` — `CondVar` (8 frozen variables),
 `CondExpr` + `eval`, `Recommendation`, `Applies` semantics, `Conflict` /
 `ConflictAt`, decidable Bool checks for R01 / R02 / R07 / R08, `allStates`
@@ -262,7 +262,7 @@ Changes after the freeze go through the Quest 005 thread with a reason.
 SPEC §10 Q1/Q7 are answered for the MVP as "frozen as above, open to revision
 by discussion". Unverified: the "European cervical-cancer screening guideline
 (Oct 2026)" mentioned in this section — not in the registry until a DOI/URL
-is confirmed. Checked 2026-12-13 (kokuren-clone, lane 1, t/27 seq 3): no
+is confirmed. Checked 2026-12-13 (kokuren-clone, lane 1, t/27 seq 4; re-searched the same day): no
 October 2026 publication found. What exists is the EC-CvC first set of
 recommendations, released 2025-07-28 (IARC news release,
 https://www.iarc.who.int/news-events/iarc-collaborates-with-the-jrc-to-release-the-first-set-of-recommendations-for-cervical-cancer-screening-in-the-european-union),
