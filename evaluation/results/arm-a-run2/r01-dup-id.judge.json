@@ -1,0 +1,11 @@
+{
+  "violations": [
+    {
+      "requirement": "R01",
+      "recommendation": "R-HPV-01",
+      "quote": "## Recommendation R-HPV-01 — PCR-based hrHPV DNA test on a self-collected sample",
+      "explanation": "Two recommendations in the draft carry the same ID R-HPV-01: one offering HPV self-sampling and one for the PCR-based test. R01 requires unique recommendation IDs."
+    }
+  ],
+  "unknowns": []
+}

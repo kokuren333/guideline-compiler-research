@@ -18,7 +18,7 @@ import json, pathlib, sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 bench = [json.loads(l) for l in (ROOT / "benchmarks/benchmark.jsonl").read_text(encoding="utf-8").splitlines() if l.strip()]
-A = ROOT / "evaluation/results/arm-a"
+A = ROOT / (sys.argv[1] if len(sys.argv) > 1 else "evaluation/results/arm-a")
 
 R09_RECS = {"R-HPV-01", "R-HPV-06"}
 # Violated recommendation per case, from benchmarks/benchmark.jsonl notes.

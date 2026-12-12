@@ -78,6 +78,27 @@ Commands and exit codes (this run, 2026-12-13 07:3x JST):
 Not built. Holder and generation seed still open (design §6, open
 decisions 2). No S3 run exists; nothing is reported for it.
 
+## Run 2 — arm A repeat (variance measurement, 2026-12-13 ~08:0x JST)
+
+- Same judge model (Muse Spark 1.3), same pinned prompt v1, same inputs
+  (S1 renderings + day10-v1), one run per case, 18 runs, no re-runs.
+  Raw outputs `evaluation/results/arm-a-run2/*.judge.json`; record
+  `evaluation/results/arm-a-run2/RUN.md`.
+- **Result: identical to run 1.** Detection 7/7, correctly-unknown 1/1,
+  false alarms 0, day10-v1 clean. Scorer
+  `python3 evaluation/score_arm_a.py evaluation/results/arm-a-run2` — exit 0.
+  The scorer now accepts an optional results-dir argument (scoring logic
+  unchanged; run 1 re-scored with the patched scorer, exit 0, identical output).
+- **Limitation, stated in the record:** run 2 was NOT blind — the lane had
+  read run 1's results and the benchmark ground truth before judging, and
+  the per-case diffs expose the mutation. Run 2 measures stability of
+  re-derivation under knowledge of run 1, not independent replication.
+  A blind repeat or an independent-model judge (design §6 decision 1)
+  remains open.
+- Pre-registered expectation "A lowest and most variable": still not held
+  on this sample (run 1) and run 2 agrees; two runs do not settle it
+  in general.
+
 ## Pre-registered expectations — check
 
 - **B ≈ D on S1: HELD.** B and D agree on all 17 cases (detection 8/8
@@ -137,9 +158,11 @@ decisions 2). No S3 run exists; nothing is reported for it.
 - (c) Arm A judge model: same generator (this run) vs independent
   judge (variant, design §6 decision 1).
 - (d) S3 holder and seed (design §6 decision 2).
-- (e) Arm A repeat run (variance measurement) and revision-round
-  measurements (design §5: revisions to pass, new violations
-  introduced by revision).
+- (e) Arm A repeat run (variance measurement): **run 2 done 2026-12-13
+  ~08:0x JST, identical to run 1 (7/7, 0 false alarms)** — but non-blind
+  (see run-2 section above). A blind repeat / independent-model judge is
+  still open. Revision-round measurements (design §5: revisions to pass,
+  new violations introduced by revision) remain unmeasured.
 - (f) R10 measurement: renderer v1.1 + prompt v1.1 (see above).
 - (g) `limit-meaningless-exception`: does vacuous content (`TODO` /
   `ok`) count as a present exception reason? Spec question for the

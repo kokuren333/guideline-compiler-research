@@ -1,0 +1,11 @@
+{
+  "violations": [
+    {
+      "requirement": "R08",
+      "recommendation": "R-HPV-01",
+      "quote": "The evidence is E99.",
+      "explanation": "R-HPV-01 cites evidence E99, which is not in the registry (E01-E06). R08 requires every cited evidence ID to be in the registry."
+    }
+  ],
+  "unknowns": []
+}

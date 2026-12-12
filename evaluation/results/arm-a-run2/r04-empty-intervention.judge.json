@@ -1,0 +1,11 @@
+{
+  "violations": [
+    {
+      "requirement": "R04",
+      "recommendation": "R-HPV-01",
+      "quote": "The intervention is , compared with Clinician-collected sampling.",
+      "explanation": "R-HPV-01 states an empty intervention. R04 requires a non-empty intervention."
+    }
+  ],
+  "unknowns": []
+}
