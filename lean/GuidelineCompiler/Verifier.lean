@@ -20,10 +20,12 @@ This module is the checker whose soundness is theorem H (SPEC.md §5.2):
     (proved 2026-12-13; see also `strong_unknown_has_exception`, which
     records which way a `pending` verdict resolves).
 
-Scope: the four frozen checks R01 / R02 / R07 / R08 plus the exhaustive
-conflict check R09 over the 256 states (SPEC §5.2 A). R03–R06 / R10 are
-Day 5–7 follow-ups and are NOT part of `MeetsRequirements` yet; the spec is
-not weakened by this — the restriction is recorded here and in SPEC.md §5.2.
+Scope: the five frozen checks R01 / R02 / R04 / R07 / R08 plus the exhaustive
+conflict check R09 over the 256 states (SPEC §5.2 A). R03 / R05 / R06 are
+formalised as representation invariants discharged by construction (see the
+section below); R10 is a Day 5–7 follow-up and is NOT part of
+`MeetsRequirements` yet; the spec is not weakened by this — the restriction
+is recorded here and in SPEC.md §5.2.
 
 Wording rule (SPEC.md §2): nothing here asserts medical correctness (L5).
 The verifier checks formal quality requirements (L0–L4) only.
@@ -84,6 +86,14 @@ def ReqUniqueIds (g : Guideline) : Prop :=
 def ReqQuestions (qs : List String) (g : Guideline) : Prop :=
   ∀ r ∈ g.recommendations, ∃ q ∈ r.questionIds, q ∈ qs
 
+/-- R04 as a proposition: every recommendation states a non-empty
+    intervention, and a comparator, when present, is non-empty. Recording
+    "no comparator" is the `none` case, which is structural (`Option`) and
+    needs no check; an empty string, by contrast, is a failure to state. -/
+def ReqIntervention (g : Guideline) : Prop :=
+  ∀ r ∈ g.recommendations, r.intervention ≠ "" ∧
+    ∀ c ∈ r.comparator, c ≠ ""
+
 /-- R07 as a proposition: a strong recommendation on low / very-low certainty
     carries a recorded exception reason and a review record. `Unknown`
     certainty is deliberately NOT mentioned here: the proposition is silent
@@ -103,11 +113,59 @@ def ReqNoConflict (g : Guideline) : Prop :=
   ∀ a ∈ g.recommendations, ∀ b ∈ g.recommendations, ¬ Conflict a b
 
 /-- What it means for a guideline draft to meet the (currently formalised)
-    quality requirements: R01 / R02 / R07 / R08 / R09. R03–R06 / R10 are not
-    formalised yet and are not claimed here. -/
+    quality requirements: R01 / R02 / R04 / R07 / R08 / R09. R03 / R05 / R06
+    are representation invariants discharged by construction (see the
+    section below); R10 is not formalised yet and is not claimed here. -/
 def MeetsRequirements (qs : List String) (g : Guideline) : Prop :=
-  ReqUniqueIds g ∧ ReqQuestions qs g ∧ ReqGradePolicy g ∧
-    ReqRefsComplete g ∧ ReqNoConflict g
+  ReqUniqueIds g ∧ ReqQuestions qs g ∧ ReqIntervention g ∧
+    ReqGradePolicy g ∧ ReqRefsComplete g ∧ ReqNoConflict g
+
+/-! ## R03 / R05 / R06: representation invariants (discharged by construction)
+
+R03 (population stated as a condition expression over the frozen variables),
+R05 (direction and strength stated) and R06 (certainty recorded, or
+`Unknown`) are *type-level* facts about the IR, not properties a draft can
+violate once it is a `Guideline`: `Recommendation.population` *is* a
+`CondExpr` over exactly the 8 frozen `CondVar`s, `direction` / `strength` /
+`certainty` are mandatory fields of the `Recommendation` structure (there
+is no "absent" to check for), and `Certainty` includes `Unknown` as an
+explicit value. The propositions below state each requirement in the same
+per-requirement form as the checkable ones, and each is proved from the
+structure alone. They are deliberately NOT conjuncts of
+`MeetsRequirements` and have no runtime check in `verify`: a check for
+them would be `if true` and would add no information. What would make
+them non-trivial — e.g. a population that is empty (`CondExpr.fls`) or a
+direction that contradicts the text — is NOT part of R03 / R05 / R06 as
+frozen (SPEC §8); if the thread decides otherwise, that is a spec change,
+not a proof change. -/
+
+/-- R03: every recommendation's population is a condition expression over
+    the frozen variables (by the type of the field). -/
+def ReqPopulation (g : Guideline) : Prop :=
+  ∀ r ∈ g.recommendations, ∃ e : CondExpr, r.population = e
+
+theorem population_stated (g : Guideline) : ReqPopulation g := by
+  intro r _
+  exact ⟨r.population, rfl⟩
+
+/-- R05: every recommendation states a direction and a strength (mandatory
+    fields; no "absent" is representable). -/
+def ReqDirectionStrength (g : Guideline) : Prop :=
+  ∀ r ∈ g.recommendations,
+    (∃ d : Direction, r.direction = d) ∧ (∃ s : Strength, r.strength = s)
+
+theorem direction_strength_stated (g : Guideline) : ReqDirectionStrength g := by
+  intro r _
+  exact ⟨⟨r.direction, rfl⟩, ⟨r.strength, rfl⟩⟩
+
+/-- R06: every recommendation records a certainty of evidence (the
+    `Certainty` type includes `Unknown` as an explicit recorded value). -/
+def ReqCertaintyRecorded (g : Guideline) : Prop :=
+  ∀ r ∈ g.recommendations, ∃ c : Certainty, r.certainty = c
+
+theorem certainty_recorded (g : Guideline) : ReqCertaintyRecorded g := by
+  intro r _
+  exact ⟨r.certainty, rfl⟩
 
 /-! ## Per-requirement checks (the computation) -/
 
@@ -119,6 +177,18 @@ def checkIdsUnique (rs : List Recommendation) : Verdict :=
 def checkQuestions (qs : List String) (rs : List Recommendation) : Verdict :=
   if questionsReferenced qs rs then .pass
   else .fail ["R02: a recommendation references no frozen clinical question"]
+
+/-- R04 check for one recommendation: a non-empty intervention, and a
+    non-empty comparator when one is present (`none` = "no comparator",
+    recorded explicitly). -/
+def interventionStated (rs : List Recommendation) : Bool :=
+  rs.all fun r =>
+    r.intervention != "" && r.comparator.all fun c => c != ""
+
+/-- R04 check. -/
+def checkIntervention (rs : List Recommendation) : Verdict :=
+  if interventionStated rs then .pass
+  else .fail ["R04: a recommendation states no (non-empty) intervention or comparator"]
 
 /-- R07 check for one recommendation (tri-state).
     `Strong` + `Low` / `VeryLow` without exception + review → `fail`.
@@ -171,13 +241,14 @@ def checkConflicts (g : Guideline) : Verdict :=
   if anyConflict g.recommendations then .fail ["R09: conflicting recommendations found"]
   else .pass
 
-/-- The verifier: all five checks combined. `fail` dominates `pending`,
+/-- The verifier: all six checks combined. `fail` dominates `pending`,
     `pending` dominates `pass`. -/
 def verify (qs : List String) (g : Guideline) : Verdict :=
   (checkIdsUnique g.recommendations).combine
     ((checkQuestions qs g.recommendations).combine
-      ((checkGrade g.recommendations).combine
-        ((checkRefs g).combine (checkConflicts g))))
+      ((checkIntervention g.recommendations).combine
+        ((checkGrade g.recommendations).combine
+          ((checkRefs g).combine (checkConflicts g)))))
 
 /-! ## Proofs: theorem H (SPEC.md §5.2) -/
 
@@ -284,6 +355,45 @@ theorem checkQuestions_eq_pass {qs : List String} {rs : List Recommendation} :
     · rw [ite_eq_right (by simp [hb])] at h; cases h
   · intro h
     rw [ite_eq_left ((questionsReferenced_eq_true).mpr h)]
+
+/-! ### R04: intervention and comparator stated -/
+
+theorem interventionStated_eq_true {rs : List Recommendation} :
+    interventionStated rs = true ↔
+      ∀ r ∈ rs, r.intervention ≠ "" ∧ ∀ c ∈ r.comparator, c ≠ "" := by
+  simp only [interventionStated, List.all_eq_true, Bool.and_eq_true]
+  constructor
+  · intro h r hr
+    obtain ⟨hi, hc⟩ := h r hr
+    refine ⟨?_, ?_⟩
+    · exact bne_iff_ne.mp hi
+    · intro c hcm
+      cases hco : r.comparator with
+      | none => simp [hco] at hcm
+      | some s =>
+        have hcs : c = s := by simpa [hco] using hcm.symm
+        subst hcs
+        exact bne_iff_ne.mp (by simpa [Option.all, hco] using hc)
+  · intro h r hr
+    obtain ⟨hi, hc⟩ := h r hr
+    refine ⟨bne_iff_ne.mpr hi, ?_⟩
+    cases hco : r.comparator with
+    | none => simp [Option.all]
+    | some s =>
+      have hcs : s ≠ "" := hc s (by simp [hco])
+      simpa [Option.all, hco] using bne_iff_ne.mpr hcs
+
+theorem checkIntervention_eq_pass {rs : List Recommendation} :
+    checkIntervention rs = .pass ↔
+      ∀ r ∈ rs, r.intervention ≠ "" ∧ ∀ c ∈ r.comparator, c ≠ "" := by
+  unfold checkIntervention
+  constructor
+  · intro h
+    by_cases hb : interventionStated rs = true
+    · exact (interventionStated_eq_true).mp hb
+    · rw [ite_eq_right (by simp [hb])] at h; cases h
+  · intro h
+    rw [ite_eq_left ((interventionStated_eq_true).mpr h)]
 
 /-! ### R07: GRADE exception policy (tri-state) -/
 
@@ -531,8 +641,8 @@ theorem checkConflicts_eq_pass {g : Guideline} :
 /-! ### Theorem H: soundness and completeness -/
 
 /-- **Soundness (theorem H, soundness direction).** If the verifier passes a
-    draft, the draft meets the formalised requirements R01 / R02 / R07 /
-    R08 / R09. -/
+    draft, the draft meets the formalised requirements R01 / R02 / R04 /
+    R07 / R08 / R09. -/
 theorem verify_sound (qs : List String) (g : Guideline) :
     verify qs g = .pass → MeetsRequirements qs g := by
   intro h
@@ -544,14 +654,17 @@ theorem verify_sound (qs : List String) (g : Guideline) :
   rw [Verdict.combine_eq_pass] at hrest
   obtain ⟨h3, hrest⟩ := hrest
   rw [Verdict.combine_eq_pass] at hrest
-  obtain ⟨h4, h5⟩ := hrest
-  refine ⟨?_, ?_, ?_, ?_, ?_⟩
+  obtain ⟨h4, hrest⟩ := hrest
+  rw [Verdict.combine_eq_pass] at hrest
+  obtain ⟨h5, h6⟩ := hrest
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩
   · exact (checkIdsUnique_eq_pass).mp h1
   · exact (checkQuestions_eq_pass).mp h2
+  · exact (checkIntervention_eq_pass).mp h3
   · intro r hr hs hc
-    exact checkGrade_pass_policy h3 r hr hs hc
-  · exact (checkRefs_eq_pass).mp h4
-  · exact (checkConflicts_eq_pass).mp h5
+    exact checkGrade_pass_policy h4 r hr hs hc
+  · exact (checkRefs_eq_pass).mp h5
+  · exact (checkConflicts_eq_pass).mp h6
 
 /-- **Completeness (theorem H, direct form).** If a draft meets the
     requirements and no strong recommendation has unknown certainty, the
@@ -564,21 +677,22 @@ theorem verify_complete (qs : List String) (g : Guideline) :
         r.certainty ≠ Certainty.Unknown) →
       verify qs g = .pass := by
   intro hmeet hnou
-  obtain ⟨h1, h2, h3, h4, h5⟩ := hmeet
+  obtain ⟨h1, h2, h3, h4, h5, h6⟩ := hmeet
   unfold verify
   rw [Verdict.combine_eq_pass, Verdict.combine_eq_pass, Verdict.combine_eq_pass,
-    Verdict.combine_eq_pass]
-  refine ⟨?_, ?_, ?_, ?_, ?_⟩
+    Verdict.combine_eq_pass, Verdict.combine_eq_pass]
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩
   · exact (checkIdsUnique_eq_pass).mpr h1
   · exact (checkQuestions_eq_pass).mpr h2
+  · exact (checkIntervention_eq_pass).mpr h3
   · rw [checkGrade_eq_pass]
     intro r hr
     apply gradeVerdict_pass_of_policy
     · intro hs hc
-      exact h3 r hr hs hc
+      exact h4 r hr hs hc
     · exact hnou r hr
-  · exact (checkRefs_eq_pass).mpr h4
-  · exact (checkConflicts_eq_pass).mpr h5
+  · exact (checkRefs_eq_pass).mpr h5
+  · exact (checkConflicts_eq_pass).mpr h6
 
 /-! ### Completions form of completeness (Ren decision 2026-12-13 (b)) -/
 
@@ -615,6 +729,16 @@ theorem completeCertainty_questionIds {σ : Recommendation → Certainty}
 theorem completeCertainty_population {σ : Recommendation → Certainty}
     {r : Recommendation} :
     (completeCertainty σ r).population = r.population := by
+  by_cases h : r.certainty = Certainty.Unknown <;> simp [completeCertainty, h]
+
+theorem completeCertainty_intervention {σ : Recommendation → Certainty}
+    {r : Recommendation} :
+    (completeCertainty σ r).intervention = r.intervention := by
+  by_cases h : r.certainty = Certainty.Unknown <;> simp [completeCertainty, h]
+
+theorem completeCertainty_comparator {σ : Recommendation → Certainty}
+    {r : Recommendation} :
+    (completeCertainty σ r).comparator = r.comparator := by
   by_cases h : r.certainty = Certainty.Unknown <;> simp [completeCertainty, h]
 
 theorem completeCertainty_direction {σ : Recommendation → Certainty}
@@ -720,6 +844,21 @@ theorem ReqQuestions_of_complete {σ : Recommendation → Certainty} {g : Guidel
   rw [completeCertainty_questionIds] at hq
   exact hq
 
+theorem ReqIntervention_of_complete {σ : Recommendation → Certainty} {g : Guideline} :
+    ReqIntervention (completeGuideline σ g) → ReqIntervention g := by
+  intro h r hr
+  unfold ReqIntervention at h
+  have hmem : completeCertainty σ r ∈ (completeGuideline σ g).recommendations :=
+    mem_completeGuideline.mpr ⟨r, hr, rfl⟩
+  obtain ⟨hi, hc⟩ := h _ hmem
+  refine ⟨?_, ?_⟩
+  · rw [← completeCertainty_intervention (σ := σ) (r := r)]
+    exact hi
+  · intro c hcm
+    have hcm' : c ∈ (completeCertainty σ r).comparator := by
+      rw [completeCertainty_comparator]; exact hcm
+    exact hc c hcm'
+
 theorem ReqGradePolicy_of_complete {σ : Recommendation → Certainty} {g : Guideline} :
     ReqGradePolicy (completeGuideline σ g) → ReqGradePolicy g := by
   intro h r hr hs hc
@@ -771,7 +910,7 @@ theorem strong_unknown_has_exception {qs : List String} {g : Guideline}
     (hs : r.strength = Strength.Strong) (hc : r.certainty = Certainty.Unknown) :
     r.exceptionReason.isSome ∧ r.reviewRecord.isSome := by
   have hmeet := hall (fun _ => Certainty.Low) (fun _ => by decide)
-  obtain ⟨_, _, hgrade, _, _⟩ := hmeet
+  obtain ⟨_, _, _, hgrade, _, _⟩ := hmeet
   unfold ReqGradePolicy at hgrade
   have hmem : completeCertainty (fun _ => Certainty.Low) r ∈
       (completeGuideline (fun _ => Certainty.Low) g).recommendations :=
@@ -807,7 +946,7 @@ theorem gradeVerdict_ne_fail {qs : List String} {g : Guideline}
     ∀ xs, gradeVerdict r ≠ .fail xs := by
   intro xs hfail
   have hmeet := hall (fun _ => Certainty.High) (fun _ => by decide)
-  obtain ⟨_, _, hgrade, _, _⟩ := hmeet
+  obtain ⟨_, _, _, hgrade, _, _⟩ := hmeet
   have h3' : ReqGradePolicy g := ReqGradePolicy_of_complete hgrade
   cases hst : r.strength with
   | Strong =>
@@ -863,12 +1002,13 @@ theorem verify_no_fail_of_completions (qs : List String) (g : Guideline) :
     ∀ rs, verify qs g ≠ .fail rs := by
   intro hall rs hfail
   have hmeet := hall (fun _ => Certainty.High) (fun _ => by decide)
-  obtain ⟨h1, h2, h3, h4, h5⟩ := hmeet
+  obtain ⟨h1, h2, h3, h4, h5, h6⟩ := hmeet
   have h1' : ReqUniqueIds g := ReqUniqueIds_of_complete h1
   have h2' : ReqQuestions qs g := ReqQuestions_of_complete h2
-  have h3' : ReqGradePolicy g := ReqGradePolicy_of_complete h3
-  have h4' : ReqRefsComplete g := ReqRefsComplete_of_complete h4
-  have h5' : ReqNoConflict g := ReqNoConflict_of_complete h5
+  have h3' : ReqIntervention g := ReqIntervention_of_complete h3
+  have h4' : ReqGradePolicy g := ReqGradePolicy_of_complete h4
+  have h5' : ReqRefsComplete g := ReqRefsComplete_of_complete h5
+  have h6' : ReqNoConflict g := ReqNoConflict_of_complete h6
   have c1 : ∀ xs, checkIdsUnique g.recommendations ≠ .fail xs := by
     intro xs h
     rw [(checkIdsUnique_eq_pass).mpr h1'] at h
@@ -877,21 +1017,26 @@ theorem verify_no_fail_of_completions (qs : List String) (g : Guideline) :
     intro xs h
     rw [(checkQuestions_eq_pass).mpr h2'] at h
     cases h
-  have c3 : ∀ xs, checkGrade g.recommendations ≠ .fail xs :=
-    checkGrade_ne_fail hall g.recommendations (fun r hr => hr)
-  have c4 : ∀ xs, checkRefs g ≠ .fail xs := by
+  have c3 : ∀ xs, checkIntervention g.recommendations ≠ .fail xs := by
     intro xs h
-    rw [(checkRefs_eq_pass).mpr h4'] at h
+    rw [(checkIntervention_eq_pass).mpr h3'] at h
     cases h
-  have c5 : ∀ xs, checkConflicts g ≠ .fail xs := by
+  have c4 : ∀ xs, checkGrade g.recommendations ≠ .fail xs :=
+    checkGrade_ne_fail hall g.recommendations (fun r hr => hr)
+  have c5 : ∀ xs, checkRefs g ≠ .fail xs := by
     intro xs h
-    rw [(checkConflicts_eq_pass).mpr h5'] at h
+    rw [(checkRefs_eq_pass).mpr h5'] at h
+    cases h
+  have c6 : ∀ xs, checkConflicts g ≠ .fail xs := by
+    intro xs h
+    rw [(checkConflicts_eq_pass).mpr h6'] at h
     cases h
   unfold verify at hfail
   exact Verdict.combine_ne_fail c1
     (Verdict.combine_ne_fail c2
       (Verdict.combine_ne_fail c3
-        (Verdict.combine_ne_fail c4 c5))) rs hfail
+        (Verdict.combine_ne_fail c4
+          (Verdict.combine_ne_fail c5 c6)))) rs hfail
 
 /-! ## MVP smoke checks: what `verify` says about the frozen draft
 
@@ -906,9 +1051,10 @@ encode the assay condition in the population, or add an explicit priority /
 exception relation — NOT a silent change to the frozen data. The frozen data
 is left untouched here. -/
 
--- R01 / R02 / R07 / R08 pass on the frozen MVP draft
+-- R01 / R02 / R04 / R07 / R08 pass on the frozen MVP draft
 #eval checkIdsUnique mvpRecommendations -- .pass
 #eval checkQuestions mvpQuestions mvpRecommendations -- .pass
+#eval checkIntervention mvpRecommendations -- .pass
 #eval checkGrade mvpRecommendations -- .pass
 #eval checkRefs mvpGuideline -- .pass
 -- R09 fails: the near-conflict pair is flagged (see note above)

@@ -220,11 +220,34 @@ shows no axioms except `propext` for `applies_eq_true`.
   unused" linter warnings remain at `Verifier.lean:202` (`allStates_complete`) —
   removing the flagged arguments breaks the proof (verified 2026-12-13),
   so they are left as-is and recorded here, not hidden.
-  **Still open (not claimed, spec not weakened):** nothing in theorem H
-  remains open for the R01 / R02 / R07 / R08 / R09 scope. Open for Day 5–7
-  follow-up: R03–R06 / R10 formalisation, and the R09 modelling decision on
-  the frozen MVP draft (assay condition vs priority/exception; frozen data
-  untouched).
+  **Proved 2026-12-13 (kokuren-clone, lane 1; t/27 seq 9, commit pending
+  at this writing):** R04 formalised and wired into theorem H —
+  `ReqIntervention` (non-empty intervention; non-empty comparator when
+  present, `none` = "no comparator" recorded explicitly), `checkIntervention`
+  with reflection lemma `checkIntervention_eq_pass`, and `verify_sound` /
+  `verify_complete` (direct form) / `verify_no_fail_of_completions`
+  (completions form) all re-proved over the six-conjunct
+  `MeetsRequirements` (R01 / R02 / R04 / R07 / R08 / R09), with transfer
+  lemma `ReqIntervention_of_complete` and `completeCertainty` preservation
+  for `intervention` / `comparator`. R03 / R05 / R06 formalised as
+  representation invariants discharged by construction (`ReqPopulation`,
+  `ReqDirectionStrength`, `ReqCertaintyRecorded` with proofs
+  `population_stated`, `direction_strength_stated`, `certainty_recorded`):
+  the IR type makes a violation unrepresentable (population *is* a
+  `CondExpr` over the 8 frozen variables; direction / strength / certainty
+  are mandatory fields), so they are deliberately NOT conjuncts of
+  `MeetsRequirements` and have no runtime check — a check for them would be
+  `if true`. `#print axioms` = `[propext, Classical.choice, Quot.sound]`
+  only; `sorry` / `admit` / custom axioms 0; clean `lake build` exit 0
+  (Lean 4.36.0). `#eval` demo: `checkIntervention mvpRecommendations` is
+  `.pass` on the frozen draft. Warnings: the 8 pre-existing unused-simp-arg
+  linter warnings at `allStates_complete` remain (recorded above); no new
+  warnings.
+  **Still open (not claimed, spec not weakened):** R10 formalisation
+  (needs an answer-status model for the frozen clinical questions — a
+  data-model addition, not a proof-only step), and the R09 modelling
+  decision on the frozen MVP draft (assay condition vs priority/exception;
+  frozen data untouched).
 
 ### 5.3 CPU-only contradiction checking
 
