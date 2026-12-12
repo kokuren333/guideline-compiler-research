@@ -1,2 +1,3 @@
 import GuidelineCompiler.GuidelineIR
 import GuidelineCompiler.MvpHpv
+import GuidelineCompiler.Verifier
