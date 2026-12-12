@@ -242,9 +242,30 @@ shows no axioms except `propext` for `applies_eq_true`.
   `.pass` on the frozen draft. Warnings: the 8 pre-existing unused-simp-arg
   linter warnings at `allStates_complete` remain (recorded above); no new
   warnings.
-  **Still open (not claimed, spec not weakened):** R10 formalisation
-  (needs an answer-status model for the frozen clinical questions — a
-  data-model addition, not a proof-only step), and the R09 modelling
+  **Proved 2026-12-13 (kokuren-clone, lane 1; t/27 seq 10, commit to follow):** R10 formalised and wired into theorem H —
+  `AnswerStatus` (`Answered` / `Deferred reason`) and `QuestionStatus`
+  added to the IR (`Guideline.questionStatuses`), `ReqAnswerStatus`
+  (every frozen clinical question has a recorded status — answered, or
+  deferred with a non-empty reason; a deferred question with an empty
+  reason is not a recorded status), `checkAnswerStatus` with reflection
+  lemma `checkAnswerStatus_eq_pass`, and `verify_sound` /
+  `verify_complete` (direct form) / `verify_no_fail_of_completions`
+  (completions form) all re-proved over the seven-conjunct
+  `MeetsRequirements` (R01 / R02 / R04 / R07 / R08 / R09 / R10), with
+  transfer lemma `ReqAnswerStatus_of_complete` (completion changes only
+  certainties; statuses carry over unchanged). All ten MVP requirements
+  R01–R10 are now formalised: R03 / R05 / R06 as representation invariants
+  (recorded above), the rest as conjuncts of `MeetsRequirements`. The
+  frozen MVP draft passes R10 (`checkAnswerStatus mvpQuestions
+  mvpGuideline` is `.pass`; all three frozen questions answered).
+  `#eval` demos: a draft missing CQ3's status fails; CQ3 deferred with an
+  empty reason fails; CQ3 deferred with a recorded reason passes.
+  `#print axioms` = `[propext, Classical.choice, Quot.sound]` only;
+  `sorry` / `admit` / custom axioms 0; clean `lake build` exit 0
+  (Lean 4.36.0). Warnings: the 8 pre-existing unused-simp-arg linter
+  warnings (now at `Verifier.lean:353` after the R10 additions) remain
+  (recorded above); no new warnings.
+  **Still open (not claimed, spec not weakened):** the R09 modelling
   decision on the frozen MVP draft (assay condition vs priority/exception;
   frozen data untouched).
 
