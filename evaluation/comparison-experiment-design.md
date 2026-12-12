@@ -136,7 +136,7 @@ results; every run logs exit codes, not just verdicts.
 | `lake build` at HEAD | exit 0 (Lean 4.36.0); benchmark re-run this patrol: 17/17 matched, exit 0 | this run, 2026-12-13 07:06 JST |
 | **Arm B linter (this run)** | `evaluation/linter.py` built (same R01/R02/R04/R07/R08/R09/R10 in plain Python, Lean semantics authoritative on disagreement). S1: **17/17 matched, 0 mismatched**; detected 8/8, control pass, pass-by-design pass, 5 limits pass, 2 import-errors. Runtime 0.2 s for all 17 cases (vs ~25 s for the Lean runner). **First data point for the pre-registered prediction B ≈ D: on S1 they agree on all 17 cases.** | `evaluation/linter.py --benchmark`, 2026-12-13 07:2x JST |
 | **Arm C rendering + extraction (this run)** | `evaluation/ir_to_text.py` v1 built (deterministic: identical SHA-256 on re-run). All 17 S1 cases rendered to `evaluation/rendered/*.md`. Extractor v0 on the renderings: **0 real recommendations extracted in every case** (only the spurious `Overview` heading block, 10 unknown entries each) — same failure mode as day10-v1. Lean import of the extracted JSON fails at import (exit 1, `unparseable condition expression recorded by extractor: missing required field`), so **arm C produces no verdict for any S1 case: detection 0/8, verdict coverage 0/17** (all counted as misses, per §5 — not hidden). Field F1 = 0. | `evaluation/ir_to_text.py`, `evaluation/results/arm-c/*.extracted.json`, 2026-12-13 07:2x JST |
-| **Arm A prompt (this run)** | `evaluation/review-prompt.md` v1 pinned (frozen requirements as prose, violation-list output, no verdict). **Not yet run** — S1/S2 arm A runs are the next step; one run per case, no re-runs to "get a better answer". | `evaluation/review-prompt.md`, 2026-12-13 07:2x JST |
+| **Arm A prompt (this run)** | `evaluation/review-prompt.md` v1 pinned (frozen requirements as prose, violation-list output, no verdict). **Run 2026-12-13 07:3x JST** — S1: 7/7 violation cases detected, r07-strong-unknown correctly reported as unknown, 0 false alarms; S2 day10-v1: clean, agreeing with manual read. Raw outputs `evaluation/results/arm-a/`, scorer `evaluation/score_arm_a.py`, full tables in `evaluation/comparison-experiment-results.md`. Single run per case; variance unmeasured. | `evaluation/review-prompt.md`, `evaluation/results/arm-a/RUN.md`, 2026-12-13 07:3x JST |
 
 ## 7. Open decisions (for the thread, not decided here)
 
@@ -179,8 +179,16 @@ results; every run logs exit codes, not just verdicts.
    `evaluation/results/arm-c/`. B = 17/17 on S1; C = 0 verdicts on S1
    (extraction loss, see §6). A not yet run.
 2. Run S1 through all four arms; record the §5 table.
+   **Done 2026-12-13 07:3x JST:** A 7/7 (+1 correctly-unknown, 0 false
+   alarms), B 8/8, C 0/8 (no verdicts), D 8/8; full tables in
+   `evaluation/comparison-experiment-results.md`.
 3. Run S2 through A and C; record field F1 and unknown rate.
+   **Done 2026-12-13 07:3x JST:** A on day10-v1 clean (agrees with
+   manual read); C on day10-v1 0/5 recs, F1 0, unknown 40/40 (Day 10
+   check). S1 renderings as S2 = same as S1 arm A / arm C runs.
 4. If S3 is decided and held, run it blind through all arms.
 5. Write `evaluation/comparison-experiment-results.md` with the tables,
    exit codes, and the revision-round measurements; post the summary to
    t/27. No frozen-source or draft edits to fit any arm.
+   **Results file written 2026-12-13 07:3x JST; revision-round
+   measurements still open (no revision loop run yet).**

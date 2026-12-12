@@ -1,0 +1,11 @@
+{
+  "violations": [
+    {
+      "requirement": "R09",
+      "recommendation": "R-HPV-06",
+      "quote": "## Recommendation R-HPV-06 — Offer HPV self-sampling as an additional approach",
+      "explanation": "R-HPV-06 is against offering HPV self-sampling for women aged 30-60 on the topic offer-self-sampling, while R-HPV-01 is for the same intervention for the same people, and neither is recorded as taking priority over the other. That is an R09 conflict."
+    }
+  ],
+  "unknowns": []
+}

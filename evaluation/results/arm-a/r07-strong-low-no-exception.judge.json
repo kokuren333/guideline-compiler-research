@@ -1,0 +1,11 @@
+{
+  "violations": [
+    {
+      "requirement": "R07",
+      "recommendation": "R-HPV-04",
+      "quote": "The direction is for the intervention, the strength is strong, and the certainty is low.",
+      "explanation": "R-HPV-04 is a strong recommendation on low certainty, but the draft records no exception reason and no review record for it. R07 requires both."
+    }
+  ],
+  "unknowns": []
+}

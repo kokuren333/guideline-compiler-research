@@ -1,0 +1,11 @@
+{
+  "violations": [],
+  "unknowns": [
+    {
+      "recommendation": "R-HPV-04",
+      "field": "certainty",
+      "quote": "The direction is for the intervention, the strength is strong, and the certainty is unknown.",
+      "resolvesTo": "Low/VeryLow → fail unless an exception reason and a review record are present; High/Moderate → pass"
+    }
+  ]
+}

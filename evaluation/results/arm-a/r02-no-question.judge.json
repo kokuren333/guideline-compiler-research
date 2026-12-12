@@ -1,0 +1,11 @@
+{
+  "violations": [
+    {
+      "requirement": "R02",
+      "recommendation": "R-HPV-01",
+      "quote": "This recommendation addresses no clinical question.",
+      "explanation": "R-HPV-01 refers to no clinical question, while R02 requires every recommendation to answer CQ1, CQ2 or CQ3."
+    }
+  ],
+  "unknowns": []
+}
