@@ -30,6 +30,11 @@ JSON mapping (the Python schema checker, Day 5–7, validates this shape):
   recommendation.exceptionReason / reviewRecord -> the Option fields
   recommendation.contraindications -> Recommendation.contraindications
   recommendation.priorityOver  -> Recommendation.priorityOver
+  recommendation.topic         -> Recommendation.topic (intervention-identity
+                                  key; "" = unkeyed, R09, t/27 seq 12)
+  recommendation.appliesWhen   -> Recommendation.appliesWhen (extra
+                                  applicability condition, e.g. assay type;
+                                  absent = .tru, R09, t/27 seq 12)
   guideline.questionStatuses   -> Guideline.questionStatuses (R10; each entry
                                   is a question ID plus Answered / Deferred reason)
 
@@ -128,11 +133,20 @@ deriving DecidableEq, Repr, Inhabited, BEq
     `comparator = none` means "no comparator", recorded explicitly (R04).
     `priorityOver` lists the recommendation IDs this recommendation takes
     precedence over; an explicit exception / priority relation removes a
-    conflict only for the stated range (R09). -/
+    conflict only for the stated range (R09).
+    `topic` is the intervention-identity key (R09, t/27 seq 12): two
+    recommendations conflict only if they address the same intervention.
+    `""` means "no key recorded" and is conservative: an unkeyed
+    recommendation may conflict with anything (see `TopicCompatible`).
+    `appliesWhen` is an extra applicability condition beyond `population`
+    (R09, t/27 seq 12), e.g. the assay type a recommendation is about;
+    `.tru` means "no extra condition". -/
 structure Recommendation where
   id : String
   questionIds : List String
   population : CondExpr
+  appliesWhen : CondExpr := .tru
+  topic : String := ""
   intervention : String
   comparator : Option String
   direction : Direction
@@ -169,31 +183,50 @@ structure Guideline where
   questionStatuses : List QuestionStatus
 deriving DecidableEq, Repr, Inhabited, BEq
 
-/-- A recommendation applies to a state iff the state is in its population
-    and in none of its contraindications (SPEC §5.2 C, MVP form). -/
+/-- A recommendation applies to a state iff the state is in its population,
+    satisfies its extra applicability condition, and is in none of its
+    contraindications (SPEC §5.2 C, MVP form). -/
 def Recommendation.applies (r : Recommendation) (s : State) : Bool :=
-  r.population.eval s && !r.contraindications.eval s
+  r.population.eval s && r.appliesWhen.eval s && !r.contraindications.eval s
 
 theorem Recommendation.applies_eq_true (r : Recommendation) (s : State) :
     r.applies s = true ↔
-      r.population.eval s = true ∧ r.contraindications.eval s = false := by
+      r.population.eval s = true ∧ r.appliesWhen.eval s = true ∧
+        r.contraindications.eval s = false := by
   cases h1 : r.population.eval s <;>
-    cases h2 : r.contraindications.eval s <;>
-    simp [Recommendation.applies, h1, h2]
+    cases h2 : r.appliesWhen.eval s <;>
+    cases h3 : r.contraindications.eval s <;>
+    simp [Recommendation.applies, h1, h2, h3]
+
+/-- Two recommendations address the same intervention for R09 purposes
+    (t/27 seq 12, proposal A + intervention-identity key): their identity
+    keys agree, or at least one of them carries no key. A missing key never
+    silently dissolves a conflict — it is the conservative case, so the
+    pre-existing behaviour (all recommendations unkeyed) is unchanged. -/
+def TopicCompatible (a b : Recommendation) : Prop :=
+  a.topic = b.topic ∨ a.topic = "" ∨ b.topic = ""
+
+theorem topicCompatible_symm {a b : Recommendation}
+    (h : TopicCompatible a b) : TopicCompatible b a := by
+  rcases h with h | h | h
+  · exact Or.inl h.symm
+  · exact Or.inr (Or.inr h)
+  · exact Or.inr (Or.inl h)
 
 /-- Two recommendations conflict at a state iff both apply there with opposite
-    directions and neither takes priority over the other (R09, SPEC §5.2 A).
-    `p` is a state in the formal model, not a real patient. -/
+    directions, they address the same intervention, and neither takes priority
+    over the other (R09, SPEC §5.2 A). `p` is a state in the formal model,
+    not a real patient. -/
 def ConflictAt (a b : Recommendation) (s : State) : Prop :=
   a.applies s = true ∧ b.applies s = true ∧ a.direction ≠ b.direction ∧
-    a.id ∉ b.priorityOver ∧ b.id ∉ a.priorityOver
+    TopicCompatible a b ∧ a.id ∉ b.priorityOver ∧ b.id ∉ a.priorityOver
 
 /-- Two recommendations conflict iff they conflict at some state. -/
 def Conflict (a b : Recommendation) : Prop := ∃ s, ConflictAt a b s
 
 theorem conflict_symm (a b : Recommendation) (h : Conflict a b) : Conflict b a := by
-  obtain ⟨s, h1, h2, h3, h4, h5⟩ := h
-  exact ⟨s, h2, h1, h3.symm, h5, h4⟩
+  obtain ⟨s, h1, h2, h3, htopic, h4, h5⟩ := h
+  exact ⟨s, h2, h1, h3.symm, topicCompatible_symm htopic, h5, h4⟩
 
 /-- The n-th state (n < 256): bit i is the value of the i-th condition variable. -/
 def stateOfNat (n : Nat) : State := fun v => n.testBit v.toNat

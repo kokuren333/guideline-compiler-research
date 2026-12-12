@@ -231,10 +231,20 @@ def checkRefs (g : Guideline) : Verdict :=
   if refsComplete g.evidenceRegistry g.recommendations then .pass
   else .fail ["R08: a cited evidence ID is not in the registry"]
 
+/-- Decidable form of `TopicCompatible` (R09, t/27 seq 12). -/
+def topicCompatibleBool (a b : Recommendation) : Bool :=
+  (a.topic == b.topic) || (a.topic == "") || (b.topic == "")
+
+theorem topicCompatibleBool_eq_true {a b : Recommendation} :
+    topicCompatibleBool a b = true ↔ TopicCompatible a b := by
+  simp only [topicCompatibleBool, TopicCompatible, Bool.or_eq_true, beq_iff_eq,
+    or_assoc]
+
 /-- Decidable form of `ConflictAt`: both apply at the state, opposite
-    directions, and neither takes priority over the other. -/
+    directions, same intervention, and neither takes priority over the other. -/
 def conflictAtBool (a b : Recommendation) (s : State) : Bool :=
   a.applies s && b.applies s && !(a.direction == b.direction) &&
+    topicCompatibleBool a b &&
     !b.priorityOver.contains a.id && !a.priorityOver.contains b.id
 
 /-- Exhaustive conflict search for one pair over the 256 states. -/
@@ -623,7 +633,8 @@ theorem direction_beq_eq_false {x y : Direction} :
 theorem conflictAtBool_eq_true {a b : Recommendation} {s : State} :
     conflictAtBool a b s = true ↔ ConflictAt a b s := by
   simp only [conflictAtBool, ConflictAt, Bool.and_eq_true, notBool_eq_true,
-    Recommendation.applies_eq_true, direction_beq_eq_false, contains_eq_false, and_assoc]
+    Recommendation.applies_eq_true, direction_beq_eq_false, contains_eq_false,
+    topicCompatibleBool_eq_true, and_assoc]
 
 theorem conflictBool_eq_true {a b : Recommendation} :
     conflictBool a b = true ↔ Conflict a b := by
@@ -638,14 +649,16 @@ theorem conflictAtBool_symm (a b : Recommendation) (s : State) :
     conflictAtBool a b s = conflictAtBool b a s := by
   by_cases h1 : conflictAtBool a b s = true
   · have hc : ConflictAt a b s := (conflictAtBool_eq_true).mp h1
-    obtain ⟨ha, hb, hdir, hp1, hp2⟩ := hc
-    have hc2 : ConflictAt b a s := ⟨hb, ha, Ne.symm hdir, hp2, hp1⟩
+    obtain ⟨ha, hb, hdir, htopic, hp1, hp2⟩ := hc
+    have hc2 : ConflictAt b a s :=
+      ⟨hb, ha, Ne.symm hdir, topicCompatible_symm htopic, hp2, hp1⟩
     have h2 : conflictAtBool b a s = true := (conflictAtBool_eq_true).mpr hc2
     rw [h1, h2]
   · by_cases h2 : conflictAtBool b a s = true
     · have hc : ConflictAt b a s := (conflictAtBool_eq_true).mp h2
-      obtain ⟨hb, ha, hdir, hp2, hp1⟩ := hc
-      have hc2 : ConflictAt a b s := ⟨ha, hb, Ne.symm hdir, hp1, hp2⟩
+      obtain ⟨hb, ha, hdir, htopic, hp2, hp1⟩ := hc
+      have hc2 : ConflictAt a b s :=
+        ⟨ha, hb, Ne.symm hdir, topicCompatible_symm htopic, hp1, hp2⟩
       exact absurd ((conflictAtBool_eq_true).mpr hc2) h1
     · cases h1' : conflictAtBool a b s <;> cases h2' : conflictAtBool b a s <;> simp_all
 
@@ -685,7 +698,7 @@ theorem anyConflict_eq_false {rs : List Recommendation} :
       rcases List.mem_cons.mp hb with h_eq_b | hb'
       · have h'' := h_eq_b.symm
         subst h''
-        obtain ⟨_, _, _, hdir, _, _⟩ := hconf
+        obtain ⟨_, _, _, hdir, _, _, _⟩ := hconf
         exact hdir rfl
       · rw [List.any_eq_false] at h1
         exact h1 b hb' ((conflictBool_eq_true).mpr hconf)
@@ -693,8 +706,8 @@ theorem anyConflict_eq_false {rs : List Recommendation} :
       · have h' := h_eq_b.symm
         subst h'
         have hconf' : Conflict r a := by
-          obtain ⟨s, ha2, hb2, hdir, hp1, hp2⟩ := hconf
-          exact ⟨s, hb2, ha2, Ne.symm hdir, hp2, hp1⟩
+          obtain ⟨s, ha2, hb2, hdir, htopic, hp1, hp2⟩ := hconf
+          exact ⟨s, hb2, ha2, Ne.symm hdir, topicCompatible_symm htopic, hp2, hp1⟩
         rw [List.any_eq_false] at h1
         exact h1 a ha' ((conflictBool_eq_true).mpr hconf')
       · exact ih h2 a ha' b hb' hconf
@@ -859,11 +872,21 @@ theorem completeCertainty_priorityOver {σ : Recommendation → Certainty}
     (completeCertainty σ r).priorityOver = r.priorityOver := by
   by_cases h : r.certainty = Certainty.Unknown <;> simp [completeCertainty, h]
 
+theorem completeCertainty_topic {σ : Recommendation → Certainty}
+    {r : Recommendation} :
+    (completeCertainty σ r).topic = r.topic := by
+  by_cases h : r.certainty = Certainty.Unknown <;> simp [completeCertainty, h]
+
+theorem completeCertainty_appliesWhen {σ : Recommendation → Certainty}
+    {r : Recommendation} :
+    (completeCertainty σ r).appliesWhen = r.appliesWhen := by
+  by_cases h : r.certainty = Certainty.Unknown <;> simp [completeCertainty, h]
+
 theorem completeCertainty_applies {σ : Recommendation → Certainty}
     {r : Recommendation} {s : State} :
     (completeCertainty σ r).applies s = r.applies s := by
   simp only [Recommendation.applies, completeCertainty_population,
-    completeCertainty_contraindications]
+    completeCertainty_appliesWhen, completeCertainty_contraindications]
 
 /-- Resolving an `Unknown` certainty installs exactly the supplied value. -/
 theorem completeCertainty_certainty_of_unknown {σ : Recommendation → Certainty}
@@ -873,12 +896,13 @@ theorem completeCertainty_certainty_of_unknown {σ : Recommendation → Certaint
   rw [ite_eq_left h]
 
 /-- Conflict is unchanged by completion: it depends only on fields completion
-    preserves (`applies`, `direction`, `id`, `priorityOver`). -/
+    preserves (`applies`, `direction`, `topic`, `id`, `priorityOver`). -/
 theorem completeCertainty_conflict {σ : Recommendation → Certainty}
     {a b : Recommendation} :
     Conflict (completeCertainty σ a) (completeCertainty σ b) ↔ Conflict a b := by
-  simp only [Conflict, ConflictAt, completeCertainty_applies, completeCertainty_direction,
-    completeCertainty_id, completeCertainty_priorityOver]
+  simp only [Conflict, ConflictAt, TopicCompatible, completeCertainty_applies,
+    completeCertainty_direction, completeCertainty_topic, completeCertainty_id,
+    completeCertainty_priorityOver]
 
 /-- Membership in a completed draft, unfolded. -/
 theorem mem_completeGuideline {σ : Recommendation → Certainty} {g : Guideline}
@@ -1160,6 +1184,14 @@ is left untouched here. -/
 -- R09 fails: the near-conflict pair is flagged (see note above)
 #eval checkConflicts mvpGuideline -- .fail ["R09: conflicting recommendations found"]
 #eval verify mvpQuestions mvpGuideline -- .fail ["R09: conflicting recommendations found"]
+
+-- R09 mechanism demo (t/27 seq 12, proposal A + intervention-identity key):
+-- the 02-03 pair stops conflicting once the two recommendations carry
+-- distinct topics and their assay conditions in `appliesWhen`; with the
+-- same topic they still conflict. The frozen data itself is unchanged here
+-- (no topic / appliesWhen assigned yet), so the fail above is preserved.
+#eval conflictBool { mvpRec02 with topic := "pcr-assay-accuracy", appliesWhen := .var .pcrAssay } { mvpRec03 with topic := "signal-assay-equivalence", appliesWhen := .var .signalAssay } -- false
+#eval conflictBool { mvpRec02 with topic := "assay-accuracy", appliesWhen := .var .pcrAssay } { mvpRec03 with topic := "assay-accuracy", appliesWhen := .var .signalAssay } -- true (same topic; the two assay conditions overlap on the 64 states where both assays hold)
 
 -- R10, demonstrated: a draft missing CQ3's status fails, a deferred
 -- question with an empty reason fails, and a deferred question with a

@@ -53,6 +53,21 @@ JSON importer lands): `{"var": "age30_60"}`, `{"tru": true}`,
 `{"fls": true}`, `{"not": <expr>}`, `{"and": [<expr>, <expr>]}`,
 `{"or": [<expr>, <expr>]}`.
 
+## Optional R09 fields in the JSON output (t/27 seq 12)
+
+The Lean importer accepts two optional recommendation fields; extractor v0
+does not emit either yet (both default when absent, so v0 output still
+imports and round-trips against the frozen MVP data):
+
+- `"topic"` (string): intervention-identity key. Absent / `""` = unkeyed
+  (conservative: may conflict with anything). Two recommendations with
+  distinct non-empty topics never conflict, however their populations
+  overlap.
+- `"appliesWhen"` (condition expression, same encoding as above): extra
+  applicability condition beyond `population`, e.g. the assay type a
+  recommendation is about. Absent / `null` = `{"tru": true}` (no extra
+  condition).
+
 ## Unknown handling (retention rule, SPEC.md §2)
 
 Nothing is silently dropped. A value the extractor cannot parse is emitted

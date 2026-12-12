@@ -180,6 +180,15 @@ def parseCertainty (s : String) : Certainty × Bool :=
 
 /-! ## Recommendation and guideline parsers -/
 
+/-- Optional condition-expression field: a missing key or JSON `null` is
+    `.tru` (no extra condition, R09 `appliesWhen` default); a present value
+    is parsed like any other condition expression. -/
+def getOptCondExprField (j : Lean.Json) (k : String) : Except String CondExpr := do
+  match j.getObjVal? k with
+  | .error _ => pure .tru
+  | .ok .null => pure .tru
+  | .ok v => parseCondExpr maxCondExprDepth v
+
 /-- One recommendation record from its JSON object. Returns the
     recommendation plus any unknown fields recorded while parsing it
     (currently: unrecognised certainty strings). -/
@@ -200,6 +209,11 @@ def parseRecommendation (j : Lean.Json) :
   let contraindications ←
     parseCondExpr maxCondExprDepth (← getObjField j "contraindications")
   let priorityOver ← getStrListField j "priorityOver"
+  -- R09 (t/27 seq 12): optional fields, defaulting to the unkeyed /
+  -- unrestricted values so extractor v0 output (which omits them) still
+  -- imports, and the round-trip against the frozen MVP data is preserved.
+  let topic := (← getOptStrField j "topic").getD ""
+  let appliesWhen ← getOptCondExprField j "appliesWhen"
   let unknowns :=
     if certUnknown then
       [{ recId := id, field := "certainty",
@@ -208,6 +222,8 @@ def parseRecommendation (j : Lean.Json) :
   return ({ id := id
             questionIds := questionIds
             population := population
+            appliesWhen := appliesWhen
+            topic := topic
             intervention := intervention
             comparator := comparator
             direction := direction
@@ -287,6 +303,16 @@ def parseGuideline (registry : List String) (statuses : List QuestionStatus)
     | .ok e => s!"ok {repr e}"
 -- ok CondExpr.and (CondExpr.var CondVar.age30_60) (CondExpr.not (CondExpr.var CondVar.pregnant))
 
+-- A recommendation with R09 fields parses them; topic and appliesWhen
+-- are carried into the record.
+#eval match Lean.Json.parse
+    "{\"id\": \"R-T-04\", \"questionIds\": [\"CQ1\"], \"population\": {\"var\": \"age30_60\"}, \"intervention\": \"x\", \"comparator\": null, \"direction\": \"for\", \"strength\": \"conditional\", \"certainty\": \"low\", \"evidenceIds\": [], \"exceptionReason\": null, \"reviewRecord\": null, \"contraindications\": {\"fls\": true}, \"priorityOver\": [], \"topic\": \"pcr-assay-accuracy\", \"appliesWhen\": {\"var\": \"pcrAssay\"}}" with
+  | .error e => s!"json error: {e}"
+  | .ok j => match parseRecommendation j with
+    | .error e => s!"import error: {e}"
+    | .ok (r, u) => s!"ok topic={r.topic} appliesWhen={repr r.appliesWhen} unknowns={u.length}"
+-- ok topic=pcr-assay-accuracy appliesWhen=CondExpr.var CondVar.pcrAssay unknowns=0
+
 /-! ## Axiom audit: only the standard axioms are allowed
     (propext / Classical.choice / Quot.sound; no sorry / admit / custom axioms). -/
 
@@ -295,6 +321,7 @@ def parseGuideline (registry : List String) (statuses : List QuestionStatus)
 #print axioms parseDirection
 #print axioms parseStrength
 #print axioms parseCertainty
+#print axioms getOptCondExprField
 #print axioms parseRecommendation
 #print axioms parseUnknownField
 #print axioms parseGuideline
