@@ -20,12 +20,13 @@ This module is the checker whose soundness is theorem H (SPEC.md §5.2):
     (proved 2026-12-13; see also `strong_unknown_has_exception`, which
     records which way a `pending` verdict resolves).
 
-Scope: the five frozen checks R01 / R02 / R04 / R07 / R08 plus the exhaustive
+Scope: the frozen checks R01 / R02 / R04 / R07 / R08 / R10 plus the exhaustive
 conflict check R09 over the 256 states (SPEC §5.2 A). R03 / R05 / R06 are
 formalised as representation invariants discharged by construction (see the
-section below); R10 is a Day 5–7 follow-up and is NOT part of
-`MeetsRequirements` yet; the spec is not weakened by this — the restriction
-is recorded here and in SPEC.md §5.2.
+section below). All ten MVP requirements R01–R10 are now formalised and
+wired into theorem H; the remaining open item is the R09 modelling decision
+on the frozen MVP draft (assay condition vs priority / exception relation;
+SPEC §5.2, still open — the frozen data is left untouched).
 
 Wording rule (SPEC.md §2): nothing here asserts medical correctness (L5).
 The verifier checks formal quality requirements (L0–L4) only.
@@ -112,13 +113,22 @@ def ReqRefsComplete (g : Guideline) : Prop :=
 def ReqNoConflict (g : Guideline) : Prop :=
   ∀ a ∈ g.recommendations, ∀ b ∈ g.recommendations, ¬ Conflict a b
 
+/-- R10 as a proposition: every frozen clinical question has a recorded
+    answer status — answered, or deferred with a non-empty reason. A
+    deferred question with an empty reason is not a recorded status. -/
+def ReqAnswerStatus (qs : List String) (g : Guideline) : Prop :=
+  ∀ q ∈ qs, ∃ s ∈ g.questionStatuses, s.questionId = q ∧
+    (s.status = .Answered ∨
+      ∃ reason, s.status = .Deferred reason ∧ reason ≠ "")
+
 /-- What it means for a guideline draft to meet the (currently formalised)
-    quality requirements: R01 / R02 / R04 / R07 / R08 / R09. R03 / R05 / R06
-    are representation invariants discharged by construction (see the
-    section below); R10 is not formalised yet and is not claimed here. -/
+    quality requirements: R01 / R02 / R04 / R07 / R08 / R09 / R10. R03 /
+    R05 / R06 are representation invariants discharged by construction (see
+    the section below). -/
 def MeetsRequirements (qs : List String) (g : Guideline) : Prop :=
   ReqUniqueIds g ∧ ReqQuestions qs g ∧ ReqIntervention g ∧
-    ReqGradePolicy g ∧ ReqRefsComplete g ∧ ReqNoConflict g
+    ReqGradePolicy g ∧ ReqRefsComplete g ∧ ReqNoConflict g ∧
+    ReqAnswerStatus qs g
 
 /-! ## R03 / R05 / R06: representation invariants (discharged by construction)
 
@@ -241,14 +251,82 @@ def checkConflicts (g : Guideline) : Verdict :=
   if anyConflict g.recommendations then .fail ["R09: conflicting recommendations found"]
   else .pass
 
-/-- The verifier: all six checks combined. `fail` dominates `pending`,
+/-- R10 check for one status entry: answered passes; deferred passes only
+    with a non-empty reason. -/
+def answerStatusOk (s : QuestionStatus) : Bool :=
+  match s.status with
+  | .Answered => true
+  | .Deferred reason => reason != ""
+
+theorem answerStatusOk_eq_true {s : QuestionStatus} :
+    answerStatusOk s = true ↔
+      s.status = .Answered ∨
+        ∃ reason, s.status = .Deferred reason ∧ reason ≠ "" := by
+  cases h : s.status with
+  | Answered =>
+    constructor
+    · intro _; exact Or.inl rfl
+    · intro _
+      unfold answerStatusOk
+      rw [h]
+  | Deferred reason =>
+    have hok : answerStatusOk s = (reason != "") := by
+      unfold answerStatusOk
+      rw [h]
+    constructor
+    · intro hr
+      rw [hok] at hr
+      exact Or.inr ⟨reason, rfl, bne_iff_ne.mp hr⟩
+    · rintro (hcontra | ⟨r', hr', hne⟩)
+      · exact AnswerStatus.noConfusion hcontra
+      · have hrr : reason = r' := AnswerStatus.Deferred.inj hr'
+        have hok' : answerStatusOk s = (r' != "") := by
+          unfold answerStatusOk
+          rw [h, hrr]
+        rw [hok']
+        exact bne_iff_ne.mpr hne
+
+/-- R10 check (Bool): every frozen question has a status entry, and every
+    deferred entry carries a non-empty reason. -/
+def answerStatusesComplete (qs : List String) (statuses : List QuestionStatus) : Bool :=
+  qs.all fun q => statuses.any fun s => (s.questionId == q) && answerStatusOk s
+
+theorem answerStatusesComplete_eq_true {qs : List String}
+    {statuses : List QuestionStatus} :
+    answerStatusesComplete qs statuses = true ↔
+      ∀ q ∈ qs, ∃ s ∈ statuses, s.questionId = q ∧
+        (s.status = .Answered ∨
+          ∃ reason, s.status = .Deferred reason ∧ reason ≠ "") := by
+  simp only [answerStatusesComplete, List.all_eq_true, List.any_eq_true,
+    Bool.and_eq_true, beq_iff_eq, answerStatusOk_eq_true]
+
+/-- R10 check. -/
+def checkAnswerStatus (qs : List String) (g : Guideline) : Verdict :=
+  if answerStatusesComplete qs g.questionStatuses then .pass
+  else .fail ["R10: a frozen clinical question has no recorded answer status (answered, or deferred with a reason)"]
+
+theorem checkAnswerStatus_eq_pass {qs : List String} {g : Guideline} :
+    checkAnswerStatus qs g = .pass ↔ ReqAnswerStatus qs g := by
+  unfold checkAnswerStatus ReqAnswerStatus
+  constructor
+  · intro h
+    by_cases hb : answerStatusesComplete qs g.questionStatuses = true
+    · exact (answerStatusesComplete_eq_true (statuses := g.questionStatuses)).mp hb
+    · rw [ite_eq_right (by simp [hb])] at h; cases h
+  · intro h
+    have hb : answerStatusesComplete qs g.questionStatuses = true :=
+      (answerStatusesComplete_eq_true (statuses := g.questionStatuses)).mpr h
+    rw [ite_eq_left hb]
+
+/-- The verifier: all seven checks combined. `fail` dominates `pending`,
     `pending` dominates `pass`. -/
 def verify (qs : List String) (g : Guideline) : Verdict :=
   (checkIdsUnique g.recommendations).combine
     ((checkQuestions qs g.recommendations).combine
       ((checkIntervention g.recommendations).combine
         ((checkGrade g.recommendations).combine
-          ((checkRefs g).combine (checkConflicts g)))))
+          ((checkRefs g).combine
+            ((checkConflicts g).combine (checkAnswerStatus qs g))))))
 
 /-! ## Proofs: theorem H (SPEC.md §5.2) -/
 
@@ -642,7 +720,7 @@ theorem checkConflicts_eq_pass {g : Guideline} :
 
 /-- **Soundness (theorem H, soundness direction).** If the verifier passes a
     draft, the draft meets the formalised requirements R01 / R02 / R04 /
-    R07 / R08 / R09. -/
+    R07 / R08 / R09 / R10. -/
 theorem verify_sound (qs : List String) (g : Guideline) :
     verify qs g = .pass → MeetsRequirements qs g := by
   intro h
@@ -656,8 +734,10 @@ theorem verify_sound (qs : List String) (g : Guideline) :
   rw [Verdict.combine_eq_pass] at hrest
   obtain ⟨h4, hrest⟩ := hrest
   rw [Verdict.combine_eq_pass] at hrest
-  obtain ⟨h5, h6⟩ := hrest
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩
+  obtain ⟨h5, hrest⟩ := hrest
+  rw [Verdict.combine_eq_pass] at hrest
+  obtain ⟨h6, h7⟩ := hrest
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · exact (checkIdsUnique_eq_pass).mp h1
   · exact (checkQuestions_eq_pass).mp h2
   · exact (checkIntervention_eq_pass).mp h3
@@ -665,6 +745,7 @@ theorem verify_sound (qs : List String) (g : Guideline) :
     exact checkGrade_pass_policy h4 r hr hs hc
   · exact (checkRefs_eq_pass).mp h5
   · exact (checkConflicts_eq_pass).mp h6
+  · exact (checkAnswerStatus_eq_pass).mp h7
 
 /-- **Completeness (theorem H, direct form).** If a draft meets the
     requirements and no strong recommendation has unknown certainty, the
@@ -677,11 +758,11 @@ theorem verify_complete (qs : List String) (g : Guideline) :
         r.certainty ≠ Certainty.Unknown) →
       verify qs g = .pass := by
   intro hmeet hnou
-  obtain ⟨h1, h2, h3, h4, h5, h6⟩ := hmeet
+  obtain ⟨h1, h2, h3, h4, h5, h6, h7⟩ := hmeet
   unfold verify
   rw [Verdict.combine_eq_pass, Verdict.combine_eq_pass, Verdict.combine_eq_pass,
-    Verdict.combine_eq_pass, Verdict.combine_eq_pass]
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩
+    Verdict.combine_eq_pass, Verdict.combine_eq_pass, Verdict.combine_eq_pass]
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · exact (checkIdsUnique_eq_pass).mpr h1
   · exact (checkQuestions_eq_pass).mpr h2
   · exact (checkIntervention_eq_pass).mpr h3
@@ -693,6 +774,7 @@ theorem verify_complete (qs : List String) (g : Guideline) :
     · exact hnou r hr
   · exact (checkRefs_eq_pass).mpr h5
   · exact (checkConflicts_eq_pass).mpr h6
+  · exact (checkAnswerStatus_eq_pass).mpr h7
 
 /-! ### Completions form of completeness (Ren decision 2026-12-13 (b)) -/
 
@@ -704,10 +786,11 @@ def completeCertainty (σ : Recommendation → Certainty) (r : Recommendation) :
   if r.certainty = .Unknown then { r with certainty := σ r } else r
 
 /-- Resolve every `Unknown` certainty in a draft via `σ`. The evidence
-    registry is unchanged. -/
+    registry and the question answer statuses are unchanged. -/
 def completeGuideline (σ : Recommendation → Certainty) (g : Guideline) : Guideline :=
   { recommendations := g.recommendations.map (completeCertainty σ),
-    evidenceRegistry := g.evidenceRegistry }
+    evidenceRegistry := g.evidenceRegistry,
+    questionStatuses := g.questionStatuses }
 
 /-- A recommendation whose certainty is already known is untouched by
     completion. -/
@@ -898,6 +981,16 @@ theorem ReqNoConflict_of_complete {σ : Recommendation → Certainty} {g : Guide
     mem_completeGuideline.mpr ⟨b, hb, rfl⟩
   exact h _ hmem_a _ hmem_b (completeCertainty_conflict.mpr hab)
 
+/-- R10 transfers from a completion back to the draft: completion changes
+    only certainties, and the question answer statuses are carried over
+    unchanged, so the status recorded for a completion is the status
+    recorded for the draft. -/
+theorem ReqAnswerStatus_of_complete {σ : Recommendation → Certainty} {g : Guideline}
+    {qs : List String} :
+    ReqAnswerStatus qs (completeGuideline σ g) → ReqAnswerStatus qs g := by
+  intro h q hq
+  exact h q hq
+
 /-- If the requirements hold under the all-`Low` completion, then every
     `Strong` recommendation whose certainty is `Unknown` already carries an
     exception reason and a review record: resolving that unknown to `Low`
@@ -910,7 +1003,7 @@ theorem strong_unknown_has_exception {qs : List String} {g : Guideline}
     (hs : r.strength = Strength.Strong) (hc : r.certainty = Certainty.Unknown) :
     r.exceptionReason.isSome ∧ r.reviewRecord.isSome := by
   have hmeet := hall (fun _ => Certainty.Low) (fun _ => by decide)
-  obtain ⟨_, _, _, hgrade, _, _⟩ := hmeet
+  obtain ⟨_, _, _, hgrade, _, _, _⟩ := hmeet
   unfold ReqGradePolicy at hgrade
   have hmem : completeCertainty (fun _ => Certainty.Low) r ∈
       (completeGuideline (fun _ => Certainty.Low) g).recommendations :=
@@ -946,7 +1039,7 @@ theorem gradeVerdict_ne_fail {qs : List String} {g : Guideline}
     ∀ xs, gradeVerdict r ≠ .fail xs := by
   intro xs hfail
   have hmeet := hall (fun _ => Certainty.High) (fun _ => by decide)
-  obtain ⟨_, _, _, hgrade, _, _⟩ := hmeet
+  obtain ⟨_, _, _, hgrade, _, _, _⟩ := hmeet
   have h3' : ReqGradePolicy g := ReqGradePolicy_of_complete hgrade
   cases hst : r.strength with
   | Strong =>
@@ -1002,13 +1095,14 @@ theorem verify_no_fail_of_completions (qs : List String) (g : Guideline) :
     ∀ rs, verify qs g ≠ .fail rs := by
   intro hall rs hfail
   have hmeet := hall (fun _ => Certainty.High) (fun _ => by decide)
-  obtain ⟨h1, h2, h3, h4, h5, h6⟩ := hmeet
+  obtain ⟨h1, h2, h3, h4, h5, h6, h7⟩ := hmeet
   have h1' : ReqUniqueIds g := ReqUniqueIds_of_complete h1
   have h2' : ReqQuestions qs g := ReqQuestions_of_complete h2
   have h3' : ReqIntervention g := ReqIntervention_of_complete h3
   have h4' : ReqGradePolicy g := ReqGradePolicy_of_complete h4
   have h5' : ReqRefsComplete g := ReqRefsComplete_of_complete h5
   have h6' : ReqNoConflict g := ReqNoConflict_of_complete h6
+  have h7' : ReqAnswerStatus qs g := ReqAnswerStatus_of_complete h7
   have c1 : ∀ xs, checkIdsUnique g.recommendations ≠ .fail xs := by
     intro xs h
     rw [(checkIdsUnique_eq_pass).mpr h1'] at h
@@ -1031,18 +1125,23 @@ theorem verify_no_fail_of_completions (qs : List String) (g : Guideline) :
     intro xs h
     rw [(checkConflicts_eq_pass).mpr h6'] at h
     cases h
+  have c7 : ∀ xs, checkAnswerStatus qs g ≠ .fail xs := by
+    intro xs h
+    rw [(checkAnswerStatus_eq_pass).mpr h7'] at h
+    cases h
   unfold verify at hfail
   exact Verdict.combine_ne_fail c1
     (Verdict.combine_ne_fail c2
       (Verdict.combine_ne_fail c3
         (Verdict.combine_ne_fail c4
-          (Verdict.combine_ne_fail c5 c6)))) rs hfail
+          (Verdict.combine_ne_fail c5
+            (Verdict.combine_ne_fail c6 c7))))) rs hfail
 
 /-! ## MVP smoke checks: what `verify` says about the frozen draft
 
 The frozen MVP draft (Day 1–2) does NOT pass as a whole, and that is the
-checker working as specified, not a bug in it: R01 / R02 / R07 / R08 pass,
-but R09 fails — R-HPV-01 (For) and R-HPV-03 (Against) share the population
+checker working as specified, not a bug in it: R01 / R02 / R04 / R07 / R08 /
+R10 pass, but R09 fails — R-HPV-01 (For) and R-HPV-03 (Against) share the population
 `age30_60` with opposite directions, and so do R-HPV-02 / R-HPV-03. The
 assay distinction (PCR vs signal-amplification) lives in the recommendation
 text, not in the population `CondExpr` (Day 3–4 modelling note in
@@ -1051,20 +1150,39 @@ encode the assay condition in the population, or add an explicit priority /
 exception relation — NOT a silent change to the frozen data. The frozen data
 is left untouched here. -/
 
--- R01 / R02 / R04 / R07 / R08 pass on the frozen MVP draft
+-- R01 / R02 / R04 / R07 / R08 / R10 pass on the frozen MVP draft
 #eval checkIdsUnique mvpRecommendations -- .pass
 #eval checkQuestions mvpQuestions mvpRecommendations -- .pass
 #eval checkIntervention mvpRecommendations -- .pass
 #eval checkGrade mvpRecommendations -- .pass
 #eval checkRefs mvpGuideline -- .pass
+#eval checkAnswerStatus mvpQuestions mvpGuideline -- .pass
 -- R09 fails: the near-conflict pair is flagged (see note above)
 #eval checkConflicts mvpGuideline -- .fail ["R09: conflicting recommendations found"]
 #eval verify mvpQuestions mvpGuideline -- .fail ["R09: conflicting recommendations found"]
 
+-- R10, demonstrated: a draft missing CQ3's status fails, a deferred
+-- question with an empty reason fails, and a deferred question with a
+-- recorded reason passes the R10 check.
+#eval checkAnswerStatus mvpQuestions
+  { mvpGuideline with questionStatuses :=
+      [⟨"CQ1", .Answered⟩, ⟨"CQ2", .Answered⟩] }
+-- .fail ["R10: a frozen clinical question has no recorded answer status ..."]
+#eval checkAnswerStatus mvpQuestions
+  { mvpGuideline with questionStatuses :=
+      [⟨"CQ1", .Answered⟩, ⟨"CQ2", .Answered⟩, ⟨"CQ3", .Deferred ""⟩] }
+-- .fail ["R10: a frozen clinical question has no recorded answer status ..."]
+#eval checkAnswerStatus mvpQuestions
+  { mvpGuideline with questionStatuses :=
+      [⟨"CQ1", .Answered⟩, ⟨"CQ2", .Answered⟩,
+       ⟨"CQ3", .Deferred "Deferred pending the assay-comparison evidence review"⟩] }
+-- .pass
+
 -- A two-recommendation sub-draft with no opposite directions passes outright.
 #eval verify mvpQuestions
   { recommendations := [mvpRec01, mvpRec05],
-    evidenceRegistry := mvpEvidenceRegistry } -- .pass
+    evidenceRegistry := mvpEvidenceRegistry,
+    questionStatuses := mvpQuestionStatuses } -- .pass
 
 -- The defect fix, demonstrated: a strong recommendation whose certainty is
 -- `Unknown` is `pending`, not a pass. (Day 3–4 `gradeExceptionOk` returned
@@ -1075,7 +1193,8 @@ is left untouched here. -/
 --   record are present; High/Moderate → pass" }]
 #eval verify mvpQuestions
   { recommendations := [{ mvpRec01 with certainty := .Unknown }],
-    evidenceRegistry := mvpEvidenceRegistry }
+    evidenceRegistry := mvpEvidenceRegistry,
+    questionStatuses := mvpQuestionStatuses }
 -- .pending [{ recommendationId := "R-HPV-01", ... }]
 
 -- Completions, demonstrated: the same draft with the unknown resolved to
@@ -1083,13 +1202,15 @@ is left untouched here. -/
 -- the computational content of `verify_no_fail_of_completions`.
 #eval verify mvpQuestions
   { recommendations := [{ mvpRec01 with certainty := .Unknown }, mvpRec05],
-    evidenceRegistry := mvpEvidenceRegistry }
+    evidenceRegistry := mvpEvidenceRegistry,
+    questionStatuses := mvpQuestionStatuses }
 -- .pending [{ recommendationId := "R-HPV-01", ... }]
 #eval verify mvpQuestions
   { recommendations :=
       [completeCertainty (fun _ => Certainty.High)
         { mvpRec01 with certainty := .Unknown }, mvpRec05],
-    evidenceRegistry := mvpEvidenceRegistry }
+    evidenceRegistry := mvpEvidenceRegistry,
+    questionStatuses := mvpQuestionStatuses }
 -- .pass
 
 /-! ## Axiom audit: only the standard axioms are allowed
@@ -1098,6 +1219,7 @@ is left untouched here. -/
 #print axioms verify_sound
 #print axioms verify_complete
 #print axioms verify_no_fail_of_completions
+#print axioms checkAnswerStatus_eq_pass
 #print axioms gradeVerdict_ne_fail
 #print axioms strong_unknown_has_exception
 #print axioms allStates_complete

@@ -122,10 +122,16 @@ def mvpRec05 : Recommendation where
 def mvpRecommendations : List Recommendation :=
   [mvpRec01, mvpRec02, mvpRec03, mvpRec04, mvpRec05]
 
-/-- The frozen MVP guideline draft (recommendations + registry). -/
+/-- Frozen answer statuses (R10): all three frozen clinical questions are
+    answered in the MVP draft. -/
+def mvpQuestionStatuses : List QuestionStatus :=
+  [⟨"CQ1", .Answered⟩, ⟨"CQ2", .Answered⟩, ⟨"CQ3", .Answered⟩]
+
+/-- The frozen MVP guideline draft (recommendations + registry + R10 statuses). -/
 def mvpGuideline : Guideline where
   recommendations := mvpRecommendations
   evidenceRegistry := mvpEvidenceRegistry
+  questionStatuses := mvpQuestionStatuses
 
 /-! ## Day 3–4 smoke checks (expected outputs in comments) -/
 

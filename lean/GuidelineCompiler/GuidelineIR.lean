@@ -30,6 +30,8 @@ JSON mapping (the Python schema checker, Day 5–7, validates this shape):
   recommendation.exceptionReason / reviewRecord -> the Option fields
   recommendation.contraindications -> Recommendation.contraindications
   recommendation.priorityOver  -> Recommendation.priorityOver
+  guideline.questionStatuses   -> Guideline.questionStatuses (R10; each entry
+                                  is a question ID plus Answered / Deferred reason)
 
 Wording rule (SPEC.md §2): nothing here asserts medical correctness (L5).
 The verifier checks formal quality requirements (L0–L4) only.
@@ -143,11 +145,28 @@ structure Recommendation where
   priorityOver : List String
 deriving DecidableEq, Repr, Inhabited, BEq
 
-/-- A guideline draft is a list of recommendations plus the frozen evidence
-    registry (a list of registered evidence IDs). -/
+/-- Answer status of a frozen clinical question (R10, SPEC §8 /
+    `requirements.json`). `Deferred` carries the reason the question is
+    deferred; a deferred question without a recorded reason is a failure
+    of R10, not a recorded status. -/
+inductive AnswerStatus where
+  | Answered
+  | Deferred (reason : String)
+deriving DecidableEq, Repr, Inhabited, BEq
+
+/-- The recorded answer status of one frozen clinical question. -/
+structure QuestionStatus where
+  questionId : String
+  status : AnswerStatus
+deriving DecidableEq, Repr, Inhabited, BEq
+
+/-- A guideline draft is a list of recommendations, the frozen evidence
+    registry (a list of registered evidence IDs), and the recorded answer
+    status of each frozen clinical question (R10). -/
 structure Guideline where
   recommendations : List Recommendation
   evidenceRegistry : List String
+  questionStatuses : List QuestionStatus
 deriving DecidableEq, Repr, Inhabited, BEq
 
 /-- A recommendation applies to a state iff the state is in its population
