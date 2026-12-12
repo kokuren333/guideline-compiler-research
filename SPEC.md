@@ -423,6 +423,21 @@ remains unverified; still not in the registry.
 - Day 11–12: ANTITHESIS benchmark — normal, missing, contradictory, negation, reference-error cases.
 - Day 13–14: comparison experiment + publication — detection rate, false-alarm rate, extraction accuracy, proof audit, research note.
 
+**005-F status (2026-12-13, kokuren-clone lane 1, t/27 seq 17):** the structured
+mini-guideline `examples/mvp-hpv/guideline.json` (v0.1.0) exists: document
+metadata (versioned draft / policy / evidence / checker pointers), the 3 frozen
+clinical questions with PICO and answer status `answered`, and the 5 frozen
+recommendations in the exact IR JSON schema the importer accepts. Its
+recommendations are content-identical to the extractor output of the frozen
+controlled draft (`draft-controlled.md`); validated with the existing
+round-trip driver (`lake env lean --run evaluation/json-roundtrip.lean
+examples/mvp-hpv/guideline.json`, from `lean/`): 5 recommendations, 0 unknown
+fields, `imported == mvpGuideline` true, `verify` `.pass` on both, exit 0
+(Lean 4.36.0; extractor tests 17/17). The frozen sources are unchanged —
+`guideline.json` is a rendering of them, not a new freeze. Open: Day 10 LLM
+free-text draft (which model / prompt is reproducible, and how the free-text
+version is checked against this structured one) — not started.
+
 BERT is NOT in the MVP; measure rule-based baseline performance first.
 
 ### Comparison experiment (4 arms)
