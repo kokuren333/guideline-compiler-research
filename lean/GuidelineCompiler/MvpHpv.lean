@@ -27,11 +27,15 @@ def popAge30_60Overdue : CondExpr := .and (.var .age30_60) (.var .overdue)
 def popPositiveSelfSample : CondExpr := .var .positiveSelfSample
 
 /-- R-HPV-01: offer HPV self-sampling as an additional approach.
-    For / strong / moderate. Basis: E01 (WHO/SRH/23.1, Recommendation 27). -/
+    For / strong / moderate. Basis: E01 (WHO/SRH/23.1, Recommendation 27).
+    Topic (R09, t/27 seq 12): `offer-self-sampling` — a different
+    intervention from the assay recommendations, so it never conflicts
+    with them. -/
 def mvpRec01 : Recommendation where
   id := "R-HPV-01"
   questionIds := ["CQ1"]
   population := popAge30_60
+  topic := "offer-self-sampling"
   intervention := "Offer HPV self-sampling as an additional approach"
   comparator := some "Clinician-collected sampling"
   direction := .For
@@ -44,11 +48,16 @@ def mvpRec01 : Recommendation where
   priorityOver := []
 
 /-- R-HPV-02: PCR-based hrHPV DNA test on a self-collected sample.
-    For / conditional / moderate. Basis: E03, E04. -/
+    For / conditional / moderate. Basis: E03, E04.
+    Topic (R09, t/27 seq 12): `pcr-assay-accuracy`; `appliesWhen`
+    restricts it to the PCR assay and excludes the signal-amplification
+    assay, encoding the mutual-exclusivity assumption of `scope.md`. -/
 def mvpRec02 : Recommendation where
   id := "R-HPV-02"
   questionIds := ["CQ2"]
   population := popAge30_60
+  appliesWhen := .and (.var .pcrAssay) (.not (.var .signalAssay))
+  topic := "pcr-assay-accuracy"
   intervention := "PCR-based hrHPV DNA test on a self-collected sample"
   comparator := some "Same assay on a clinician-collected sample"
   direction := .For
@@ -64,11 +73,17 @@ def mvpRec02 : Recommendation where
     treated as equivalent. Against / conditional / low. Basis: E04.
     Deliberate near-conflict pair with R-HPV-02: same population, opposite
     direction, different assay condition — the conflict checker must NOT
-    flag them (assay condition differs). -/
+    flag them (assay condition differs). Resolved 2026-12-13 (t/27 seq 12,
+    proposal A + intervention-identity key): topic
+    `signal-assay-equivalence` differs from R-HPV-02's, and `appliesWhen`
+    restricts it to the signal-amplification assay (excluding PCR), so
+    `ConflictAt` never holds for the pair. -/
 def mvpRec03 : Recommendation where
   id := "R-HPV-03"
   questionIds := ["CQ2"]
   population := popAge30_60
+  appliesWhen := .and (.var .signalAssay) (.not (.var .pcrAssay))
+  topic := "signal-assay-equivalence"
   intervention := "Signal-amplification hrHPV assay on a self-collected sample treated as equivalent"
   comparator := some "Same assay on a clinician-collected sample"
   direction := .Against
@@ -84,11 +99,13 @@ def mvpRec03 : Recommendation where
     positive self-sample. For / strong / low + exception reason.
     Deliberately strong + low certainty, so R07 has a positive test case.
     The exception reason and review record are checked for presence only,
-    never for medical validity. Basis: E01, E02. -/
+    never for medical validity. Basis: E01, E02.
+    Topic (R09, t/27 seq 12): `triage-linkage`. -/
 def mvpRec04 : Recommendation where
   id := "R-HPV-04"
   questionIds := ["CQ3"]
   population := popPositiveSelfSample
+  topic := "triage-linkage"
   intervention := "Triage on a provider-collected sample before treatment"
   comparator := some "No specified triage pathway"
   direction := .For
@@ -102,11 +119,13 @@ def mvpRec04 : Recommendation where
 
 /-- R-HPV-05: self-sampling offered within a service with a defined
     follow-up route, for overdue women. For / conditional / moderate.
-    Basis: E01, E04. -/
+    Basis: E01, E04.
+    Topic (R09, t/27 seq 12): `follow-up-service`. -/
 def mvpRec05 : Recommendation where
   id := "R-HPV-05"
   questionIds := ["CQ1"]
   population := popAge30_60Overdue
+  topic := "follow-up-service"
   intervention := "Self-sampling offered within a service with a defined follow-up route"
   comparator := some "Invitation letter only"
   direction := .For
@@ -156,10 +175,21 @@ example : (mvpRec02.applies fun v =>
     | _ => false) = true := rfl
 
 /-- The same state with a signal-amplification assay instead of PCR:
-    R-HPV-02 still applies (its population does not mention the assay type),
-    which is why the assay condition belongs in the recommendation text,
-    not only in the population — recorded as a Day 5–7 modelling note. -/
+    R-HPV-02 does NOT apply any more — its `appliesWhen` (R09, t/27
+    seq 12) restricts it to the PCR assay and excludes the
+    signal-amplification assay. Before the fix (Day 5–7 modelling note)
+    it still applied here, because the assay condition lived only in the
+    recommendation text, not in the formal model. -/
 example : (mvpRec02.applies fun v =>
+    match v with
+    | .age30_60 => true
+    | .selfSampleOffered => true
+    | .signalAssay => true
+    | _ => false) = false := rfl
+
+/-- The same signal-amplification state: R-HPV-03 applies (its
+    `appliesWhen` is the mirror image of R-HPV-02's). -/
+example : (mvpRec03.applies fun v =>
     match v with
     | .age30_60 => true
     | .selfSampleOffered => true

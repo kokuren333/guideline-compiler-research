@@ -263,11 +263,38 @@ shows no axioms except `propext` for `applies_eq_true`.
   `#print axioms` = `[propext, Classical.choice, Quot.sound]` only;
   `sorry` / `admit` / custom axioms 0; clean `lake build` exit 0
   (Lean 4.36.0). Warnings: the 8 pre-existing unused-simp-arg linter
-  warnings (now at `Verifier.lean:353` after the R10 additions) remain
+  warnings (now at `Verifier.lean:363` after the R09 additions) remain
   (recorded above); no new warnings.
-  **Still open (not claimed, spec not weakened):** the R09 modelling
-  decision on the frozen MVP draft (assay condition vs priority/exception;
-  frozen data untouched).
+  **R09 modelling decision — decided and implemented 2026-12-13
+  (kokuren-clone, lane 1; t/27 seq 12 decision material, seq 15
+  implementation; no objections in the thread):** proposal A +
+  intervention-identity key, as proposed in seq 12. The IR gains two
+  fields — `Recommendation.topic` (intervention-identity key; `""` =
+  unkeyed, conservative) and `Recommendation.appliesWhen` (extra
+  applicability condition; `.tru` = none) — `applies` becomes
+  `population ∧ appliesWhen ∧ ¬contraindications`, and `ConflictAt`
+  requires `TopicCompatible` (same non-empty key, or at least one side
+  unkeyed) in addition to opposite directions and no priority relation.
+  The frozen MVP data now carries topics
+  (`offer-self-sampling`, `pcr-assay-accuracy`,
+  `signal-assay-equivalence`, `triage-linkage`, `follow-up-service`)
+  and assay conditions (R-HPV-02: `pcrAssay ∧ ¬signalAssay`; R-HPV-03:
+  the mirror image), encoding the mutual-exclusivity assumption of
+  `scope.md` without changing the 256-state space. `verify
+  mvpQuestions mvpGuideline` is now `.pass` (all of R01 / R02 / R04 /
+  R07 / R08 / R09 / R10). The extractor v0 emits both fields from
+  `Topic:` / `AppliesWhen:` draft lines, and the round-trip still holds
+  (5 recs, 0 unknowns, `imported == mvpGuideline`). `verify_sound` /
+  `verify_complete` / `verify_no_fail_of_completions` re-proved over
+  the unchanged seven-conjunct `MeetsRequirements`; `#print axioms` =
+  `[propext, Classical.choice, Quot.sound]` only; `sorry` / `admit` /
+  custom axioms 0; clean `lake build` exit 0 (Lean 4.36.0). The
+  priority/exception route (proposal B) was rejected in seq 12: no
+  priority relation exists between the two assay recommendations, and
+  a priority entry would silently dissolve a real conflict if the
+  extractor ever dropped the assay information. Spec not weakened:
+  the topic vocabulary is the seq 12 proposal adopted as-is (naming
+  was left open for discussion; none came).
 
   **Day 8–9 (2026-12-13, lane 1): extractor → Lean JSON importer, round-trip
   verified.** `lean/GuidelineCompiler/JsonImport.lean` parses extractor IR
@@ -448,6 +475,13 @@ Passing 30 normal + 100 violation cases does not mean a 0% error rate on general
   `lean/GuidelineCompiler/Verifier.lean`.
 - Q1/Q7 (MVP scope / evidence set): answered for the MVP as "frozen as in §8
   (Day 1–2 freeze, t/27 seq 2), open to revision by discussion".
+- Q4 (conflict definition): answered for the MVP 2026-12-13 (t/27 seq 12
+  decision material, seq 15 implementation; no objections): a conflict
+  requires the same intervention (topic key) in addition to opposite
+  directions, same applicable state, and no priority relation; assay
+  conditions are encoded in `appliesWhen` (proposal A), not in a priority
+  relation (proposal B rejected — no priority exists between the two assay
+  recommendations). See §5.2 H for the implementation record.
 
 Open questions (still undecided):
 

@@ -12,6 +12,7 @@ If this rendering and the frozen sources disagree, the frozen sources win.
 ## R-HPV-01
 - Question: CQ1
 - Population: age30_60
+- Topic: offer-self-sampling
 - Intervention: Offer HPV self-sampling as an additional approach
 - Comparator: Clinician-collected sampling
 - Direction: for
@@ -25,6 +26,8 @@ If this rendering and the frozen sources disagree, the frozen sources win.
 ## R-HPV-02
 - Question: CQ2
 - Population: age30_60
+- AppliesWhen: pcrAssay AND NOT signalAssay
+- Topic: pcr-assay-accuracy
 - Intervention: PCR-based hrHPV DNA test on a self-collected sample
 - Comparator: Same assay on a clinician-collected sample
 - Direction: for
@@ -38,6 +41,8 @@ If this rendering and the frozen sources disagree, the frozen sources win.
 ## R-HPV-03
 - Question: CQ2
 - Population: age30_60
+- AppliesWhen: signalAssay AND NOT pcrAssay
+- Topic: signal-assay-equivalence
 - Intervention: Signal-amplification hrHPV assay on a self-collected sample treated as equivalent
 - Comparator: Same assay on a clinician-collected sample
 - Direction: against
@@ -51,6 +56,7 @@ If this rendering and the frozen sources disagree, the frozen sources win.
 ## R-HPV-04
 - Question: CQ3
 - Population: positiveSelfSample
+- Topic: triage-linkage
 - Intervention: Triage on a provider-collected sample before treatment
 - Comparator: No specified triage pathway
 - Direction: for
@@ -64,6 +70,7 @@ If this rendering and the frozen sources disagree, the frozen sources win.
 ## R-HPV-05
 - Question: CQ1
 - Population: age30_60 AND overdue
+- Topic: follow-up-service
 - Intervention: Self-sampling offered within a service with a defined follow-up route
 - Comparator: Invitation letter only
 - Direction: for

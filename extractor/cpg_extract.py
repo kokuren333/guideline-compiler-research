@@ -51,6 +51,8 @@ FIELD_KEYS = {
     "exception": "exceptionReason",
     "review": "reviewRecord",
     "contraindications": "contraindications",
+    "topic": "topic",
+    "applieswhen": "appliesWhen",
 }
 
 REQUIRED_FIELDS = ("question", "population", "intervention",
@@ -240,6 +242,20 @@ def parse_block(rec_id, lines, registry, questions):
                              "field": "contraindications", "reason": str(e)})
 
     record["priorityOver"] = []
+
+    # R09 (t/27 seq 12): optional intervention-identity key and extra
+    # applicability condition. Topic is emitted always ("" = unkeyed,
+    # conservative: may conflict with anything); appliesWhen is emitted
+    # only when the draft states one (the Lean importer defaults an
+    # absent field to {"tru": true}).
+    record["topic"] = fields.get("topic", "").strip()
+    if "applieswhen" in fields:
+        try:
+            record["appliesWhen"] = parse_condexpr(fields["applieswhen"])
+        except ParseError as e:
+            record["appliesWhen"] = {"unknown": str(e)}
+            unknowns.append({"recommendation": rec_id,
+                             "field": "appliesWhen", "reason": str(e)})
     return record, unknowns
 
 

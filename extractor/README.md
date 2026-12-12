@@ -9,12 +9,13 @@ Classical-NLP extractor. Rule-based first, BERT later (pinned weights, CPU only)
   single-threaded; same input → byte-identical output (Python 3.12).
 - `INPUT_FORMAT.md` — the controlled input format (pinned v0) and the
   CondExpr JSON encoding.
-- `test_cpg_extract.py` — 13 tests (stdlib `unittest`):
+- `test_cpg_extract.py` — 17 tests (stdlib `unittest`):
   `python3 -m unittest discover -s extractor -v` from the repo root.
   The frozen-draft tests pin the extractor output against the frozen MVP
   data (IDs, questions, direction, strength, certainty, evidence IDs,
-  population expressions); the unknown-handling tests pin the retention
-  rule (unparseable → `unknown` / recorded, never silently dropped).
+  population expressions, R09 topics / appliesWhen); the unknown-handling
+  tests pin the retention rule (unparseable → `unknown` / recorded, never
+  silently dropped).
 - Input: `examples/mvp-hpv/draft-controlled.md` — controlled-text rendering
   of the 5 frozen MVP skeletons. The frozen sources
   (`clinical-questions.md` / `scope.md` / `evidence-registry.json`) are

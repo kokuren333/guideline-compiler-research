@@ -16,11 +16,12 @@ both. Exit code 0 iff the imported guideline is byte-for-byte the frozen
 one (same recommendations, same registry, same answer statuses).
 
 What this does NOT claim: the verdict of `verify` on the frozen MVP draft
-is whatever it is (currently `fail` on the known R09 modelling issue,
-t/27 seq 12). The round-trip only proves the importer is faithful: the
+is whatever it is (currently `pass` on all of R01 / R02 / R04 / R07 / R08 /
+R09 / R10, after the R09 modelling decision of t/27 seq 12 was applied to
+the frozen data). The round-trip only proves the importer is faithful: the
 verdict on imported data equals the verdict on the frozen data, because
 the data are equal. The R09 modelling decision itself is SPEC.md §10 Q4,
-still open.
+decided and implemented 2026-12-13.
 -/
 
 import GuidelineCompiler.JsonImport

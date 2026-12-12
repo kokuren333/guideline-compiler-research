@@ -12,6 +12,7 @@ verifier via the IR JSON mapping in `lean/GuidelineCompiler/GuidelineIR.lean`.
 ## R-HPV-01
 - Question: CQ1
 - Population: age30_60
+- Topic: offer-self-sampling
 - Intervention: Offer HPV self-sampling as an additional approach
 - Comparator: Clinician-collected sampling
 - Direction: for
@@ -38,6 +39,8 @@ verifier via the IR JSON mapping in `lean/GuidelineCompiler/GuidelineIR.lean`.
 | `Exception` | no | free text, or `-` = none (R07 checks presence only) |
 | `Review` | no | free text, or `-` = none |
 | `Contraindications` | no | condition expression, or `none` = `fls` |
+| `Topic` | no | intervention-identity key (R09, t/27 seq 12); absent = `""` (unkeyed, conservative) |
+| `AppliesWhen` | no | condition expression (same syntax as `Population`); absent = no extra condition (Lean default `tru`) |
 
 ## Condition expressions
 
@@ -55,9 +58,20 @@ JSON importer lands): `{"var": "age30_60"}`, `{"tru": true}`,
 
 ## Optional R09 fields in the JSON output (t/27 seq 12)
 
-The Lean importer accepts two optional recommendation fields; extractor v0
-does not emit either yet (both default when absent, so v0 output still
-imports and round-trips against the frozen MVP data):
+The Lean importer accepts two optional recommendation fields; the
+extractor emits them when the draft carries `Topic:` / `AppliesWhen:`
+lines (the frozen draft does, for all 5 recommendations):
+
+- `"topic"` (string): intervention-identity key. Absent / `""` = unkeyed
+  (conservative: may conflict with anything). Two recommendations with
+  distinct non-empty topics never conflict, however their populations
+  overlap. The extractor emits `"topic"` always (default `""`).
+- `"appliesWhen"` (condition expression, same encoding as above): extra
+  applicability condition beyond `population`, e.g. the assay type a
+  recommendation is about. Absent / `null` = `{"tru": true}` (no extra
+  condition). The extractor emits it only when the draft states one; an
+  unparseable value becomes `{"unknown": ...}` and is recorded in the
+  top-level `unknown` list (retention rule), never silently dropped.
 
 - `"topic"` (string): intervention-identity key. Absent / `""` = unkeyed
   (conservative: may conflict with anything). Two recommendations with

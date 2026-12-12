@@ -104,6 +104,66 @@ class TestFrozenDraft(unittest.TestCase):
         for r in self.result["recommendations"]:
             self.assertEqual(r["contraindications"], {"fls": True}, r["id"])
 
+    def test_r09_topics_and_applieswhen(self):
+        """t/27 seq 12: the frozen draft carries the R09 fields."""
+        got = {r["id"]: r for r in self.result["recommendations"]}
+        self.assertEqual(got["R-HPV-01"]["topic"], "offer-self-sampling")
+        self.assertEqual(got["R-HPV-02"]["topic"], "pcr-assay-accuracy")
+        self.assertEqual(got["R-HPV-03"]["topic"],
+                         "signal-assay-equivalence")
+        self.assertEqual(got["R-HPV-04"]["topic"], "triage-linkage")
+        self.assertEqual(got["R-HPV-05"]["topic"], "follow-up-service")
+        self.assertEqual(got["R-HPV-02"]["appliesWhen"],
+                         {"and": [{"var": "pcrAssay"},
+                                  {"not": {"var": "signalAssay"}}]})
+        self.assertEqual(got["R-HPV-03"]["appliesWhen"],
+                         {"and": [{"var": "signalAssay"},
+                                  {"not": {"var": "pcrAssay"}}]})
+        for rid in ("R-HPV-01", "R-HPV-04", "R-HPV-05"):
+            self.assertNotIn("appliesWhen", got[rid], rid)
+
+
+class TestR09Fields(unittest.TestCase):
+    """Optional R09 fields: topic / appliesWhen (t/27 seq 12)."""
+
+    def test_topic_and_applieswhen_parsed(self):
+        text = ("## R-X-01\n- Question: CQ1\n- Population: age30_60\n"
+                "- AppliesWhen: pcrAssay AND NOT signalAssay\n"
+                "- Topic: pcr-assay-accuracy\n"
+                "- Intervention: Something\n- Direction: for\n"
+                "- Strength: strong\n- Certainty: moderate\n"
+                "- Evidence: E01\n")
+        result = cpg_extract.parse_draft(text)
+        rec = result["recommendations"][0]
+        self.assertEqual(rec["topic"], "pcr-assay-accuracy")
+        self.assertEqual(rec["appliesWhen"],
+                         {"and": [{"var": "pcrAssay"},
+                                  {"not": {"var": "signalAssay"}}]})
+        self.assertEqual(result["unknown"], [])
+
+    def test_topic_defaults_empty_applieswhen_absent(self):
+        text = ("## R-X-01\n- Question: CQ1\n- Population: age30_60\n"
+                "- Intervention: Something\n- Direction: for\n"
+                "- Strength: strong\n- Certainty: moderate\n"
+                "- Evidence: E01\n")
+        result = cpg_extract.parse_draft(text)
+        rec = result["recommendations"][0]
+        self.assertEqual(rec["topic"], "")
+        self.assertNotIn("appliesWhen", rec)
+        self.assertEqual(result["unknown"], [])
+
+    def test_unparseable_applieswhen_is_unknown_and_recorded(self):
+        text = ("## R-X-01\n- Question: CQ1\n- Population: age30_60\n"
+                "- AppliesWhen: pcrAssay AND menopause\n"
+                "- Intervention: Something\n- Direction: for\n"
+                "- Strength: strong\n- Certainty: moderate\n"
+                "- Evidence: E01\n")
+        result = cpg_extract.parse_draft(text)
+        rec = result["recommendations"][0]
+        self.assertIn("unknown", rec["appliesWhen"])
+        self.assertEqual(len(result["unknown"]), 1)
+        self.assertEqual(result["unknown"][0]["field"], "appliesWhen")
+
 
 class TestUnknownHandling(unittest.TestCase):
     """Unparseable input is Unknown / recorded, never silently dropped."""

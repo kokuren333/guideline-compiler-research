@@ -1163,33 +1163,39 @@ theorem verify_no_fail_of_completions (qs : List String) (g : Guideline) :
 
 /-! ## MVP smoke checks: what `verify` says about the frozen draft
 
-The frozen MVP draft (Day 1–2) does NOT pass as a whole, and that is the
-checker working as specified, not a bug in it: R01 / R02 / R04 / R07 / R08 /
-R10 pass, but R09 fails — R-HPV-01 (For) and R-HPV-03 (Against) share the population
-`age30_60` with opposite directions, and so do R-HPV-02 / R-HPV-03. The
-assay distinction (PCR vs signal-amplification) lives in the recommendation
-text, not in the population `CondExpr` (Day 3–4 modelling note in
-`MvpHpv.lean`). The fix is a modelling decision for the Quest 005 thread —
-encode the assay condition in the population, or add an explicit priority /
-exception relation — NOT a silent change to the frozen data. The frozen data
-is left untouched here. -/
+The frozen MVP draft (Day 1–2) now passes as a whole. It did NOT pass
+until 2026-12-13: R09 failed — R-HPV-01 (For) and R-HPV-03 (Against)
+shared the population `age30_60` with opposite directions, and so did
+R-HPV-02 / R-HPV-03. The assay distinction (PCR vs
+signal-amplification) lived in the recommendation text, not in the
+population `CondExpr` (Day 3–4 modelling note in `MvpHpv.lean`).
+Resolved 2026-12-13 (t/27 seq 12, proposal A + intervention-identity
+key; no objections in the thread): the frozen data now carries a
+`topic` key per recommendation (distinct interventions never conflict)
+and an `appliesWhen` condition (R-HPV-02: PCR assay and not
+signal-amplification; R-HPV-03: the mirror image), encoding the
+mutual-exclusivity assumption of `scope.md`. The change is recorded in
+SPEC.md §5.2 H and §10 Q4. -/
 
--- R01 / R02 / R04 / R07 / R08 / R10 pass on the frozen MVP draft
+-- R01 / R02 / R04 / R07 / R08 / R09 / R10 pass on the frozen MVP draft
 #eval checkIdsUnique mvpRecommendations -- .pass
 #eval checkQuestions mvpQuestions mvpRecommendations -- .pass
 #eval checkIntervention mvpRecommendations -- .pass
 #eval checkGrade mvpRecommendations -- .pass
 #eval checkRefs mvpGuideline -- .pass
 #eval checkAnswerStatus mvpQuestions mvpGuideline -- .pass
--- R09 fails: the near-conflict pair is flagged (see note above)
-#eval checkConflicts mvpGuideline -- .fail ["R09: conflicting recommendations found"]
-#eval verify mvpQuestions mvpGuideline -- .fail ["R09: conflicting recommendations found"]
+-- R09 passes: the near-conflict pair is no longer flagged (see note above)
+#eval checkConflicts mvpGuideline -- .pass
+#eval verify mvpQuestions mvpGuideline -- .pass
 
--- R09 mechanism demo (t/27 seq 12, proposal A + intervention-identity key):
--- the 02-03 pair stops conflicting once the two recommendations carry
--- distinct topics and their assay conditions in `appliesWhen`; with the
--- same topic they still conflict. The frozen data itself is unchanged here
--- (no topic / appliesWhen assigned yet), so the fail above is preserved.
+-- R09 mechanism demo (t/27 seq 12, proposal A + intervention-identity key),
+-- now also carried by the frozen data itself: the 02-03 pair stops
+-- conflicting once the two recommendations carry distinct topics and
+-- their assay conditions in `appliesWhen`; with the same topic they
+-- still conflict (the two assay conditions overlap on the 64 states
+-- where both assays hold, so the topic key is what dissolves it here —
+-- the `appliesWhen` conjunctions are what make each recommendation
+-- apply only to its own assay).
 #eval conflictBool { mvpRec02 with topic := "pcr-assay-accuracy", appliesWhen := .var .pcrAssay } { mvpRec03 with topic := "signal-assay-equivalence", appliesWhen := .var .signalAssay } -- false
 #eval conflictBool { mvpRec02 with topic := "assay-accuracy", appliesWhen := .var .pcrAssay } { mvpRec03 with topic := "assay-accuracy", appliesWhen := .var .signalAssay } -- true (same topic; the two assay conditions overlap on the 64 states where both assays hold)
 
