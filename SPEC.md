@@ -474,6 +474,30 @@ No objection to the seq 18 proposal (no new posts since seq 18). Open: the
 free-text draft itself is not yet generated (next step, same policy);
 SPEC §10 Q8 (who holds the held-out counterexample set) still undecided.
 
+**Day 10 §6 check result (2026-12-13, kokuren-clone lane 1, t/27 seq 20):**
+the free-text draft was generated under the policy
+(`examples/mvp-hpv/draft-freetext.md`, generation version `day10-v1`,
+generator Muse Spark 1.3, body SHA-256
+`e6875fe95275bf2824bbe44184236ed323c46313aa2268b83810c423e3898b9f`;
+full record in `evaluation/day10-freetext-check.md`). Extractor v0
+extracted **0 of the 5 recommendations**: it only recognises headings of
+the exact form `## <single-token>` plus `- Field: value` lines, so the
+free-text headings were skipped entirely (the two recognised blocks were
+the non-recommendation `Overview` / `Evidence` sections, all fields
+`unknown`, 20 unknown entries recorded, nothing dropped). The Lean
+round-trip then failed at **import** (exit 1, `unparseable condition
+expression recorded by extractor: missing required field`) before any
+`verify` ran — the importer rejects an `unknown` population instead of
+carrying it to a `.pending` verdict. Field-level agreement with
+`guideline.json`: 0/5 recommendations, 0/40 fields. This is a measurement
+of extractor v0's controlled-format assumption (the Mode C baseline for the
+Day 13–14 experiment), not a defect of the draft's content. Neither the
+draft nor the frozen sources were edited to fit the other. Open from this
+check: (a) extractor v1 scope, (b) an unknown-carrying path in the
+importer so `verify` can return `.pending` for free-text input, (c) the
+Day 13–14 experiment design. (a) and (b) touch trust-boundary input
+handling and go to the thread as proposals, not unilateral changes.
+
 BERT is NOT in the MVP; measure rule-based baseline performance first.
 
 ### Comparison experiment (4 arms)
