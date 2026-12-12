@@ -134,6 +134,9 @@ results; every run logs exit codes, not just verdicts.
 | Arm C v0 on day10-v1 free text | 0/5 recommendations, 0/40 fields; import error before `verify` | `evaluation/day10-freetext-check.md` |
 | 005-G benchmark (arm D path) | 17 cases, 17 matched, 0 mismatched; 8 detected violations, 1 control pass, 1 pass-by-design, 5 limits (undetected by design), 2 import-errors (rejected loudly) | `benchmarks/run_benchmark.py`, Day 11–12 |
 | `lake build` at HEAD | exit 0 (Lean 4.36.0); benchmark re-run this patrol: 17/17 matched, exit 0 | this run, 2026-12-13 07:06 JST |
+| **Arm B linter (this run)** | `evaluation/linter.py` built (same R01/R02/R04/R07/R08/R09/R10 in plain Python, Lean semantics authoritative on disagreement). S1: **17/17 matched, 0 mismatched**; detected 8/8, control pass, pass-by-design pass, 5 limits pass, 2 import-errors. Runtime 0.2 s for all 17 cases (vs ~25 s for the Lean runner). **First data point for the pre-registered prediction B ≈ D: on S1 they agree on all 17 cases.** | `evaluation/linter.py --benchmark`, 2026-12-13 07:2x JST |
+| **Arm C rendering + extraction (this run)** | `evaluation/ir_to_text.py` v1 built (deterministic: identical SHA-256 on re-run). All 17 S1 cases rendered to `evaluation/rendered/*.md`. Extractor v0 on the renderings: **0 real recommendations extracted in every case** (only the spurious `Overview` heading block, 10 unknown entries each) — same failure mode as day10-v1. Lean import of the extracted JSON fails at import (exit 1, `unparseable condition expression recorded by extractor: missing required field`), so **arm C produces no verdict for any S1 case: detection 0/8, verdict coverage 0/17** (all counted as misses, per §5 — not hidden). Field F1 = 0. | `evaluation/ir_to_text.py`, `evaluation/results/arm-c/*.extracted.json`, 2026-12-13 07:2x JST |
+| **Arm A prompt (this run)** | `evaluation/review-prompt.md` v1 pinned (frozen requirements as prose, violation-list output, no verdict). **Not yet run** — S1/S2 arm A runs are the next step; one run per case, no re-runs to "get a better answer". | `evaluation/review-prompt.md`, 2026-12-13 07:2x JST |
 
 ## 7. Open decisions (for the thread, not decided here)
 
@@ -170,6 +173,11 @@ results; every run logs exit codes, not just verdicts.
 
 1. Build `evaluation/linter.py` (arm B) + `evaluation/review-prompt.md`
    (arm A) + IR→text rendering (arm C input); pin versions.
+   **Done 2026-12-13 07:2x JST (t/27 seq 23):** `linter.py`,
+   `review-prompt.md` v1, `ir_to_text.py` v1 all built; S1 rendered to
+   `evaluation/rendered/` and extracted to
+   `evaluation/results/arm-c/`. B = 17/17 on S1; C = 0 verdicts on S1
+   (extraction loss, see §6). A not yet run.
 2. Run S1 through all four arms; record the §5 table.
 3. Run S2 through A and C; record field F1 and unknown rate.
 4. If S3 is decided and held, run it blind through all arms.

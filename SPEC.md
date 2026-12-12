@@ -539,6 +539,30 @@ importer so `verify` can return `.pending` for free-text input, (c) the
 Day 13–14 experiment design. (a) and (b) touch trust-boundary input
 handling and go to the thread as proposals, not unilateral changes.
 
+**Day 13–14 status — arms B/C built, first S1 measurements (2026-12-13,
+kokuren-clone lane 1, t/27 seq 23):** the three remaining experiment
+inputs are built and pinned — arm B `evaluation/linter.py` (same
+R01/R02/R04/R07/R08/R09/R10 in plain Python; Lean semantics authoritative
+on disagreement), arm A `evaluation/review-prompt.md` v1 (frozen
+requirements as prose, violation-list output, no verdict — not yet run),
+arm C `evaluation/ir_to_text.py` v1 (deterministic IR→prose rendering,
+identical SHA-256 on re-run; all 17 S1 cases rendered to
+`evaluation/rendered/`). S1 measurements: **B = 17/17 matched** (detected
+8/8, control pass, pass-by-design pass, 5 limits pass, 2 import-errors),
+in 0.2 s for all 17 cases — the first data point for the pre-registered
+prediction B ≈ D, and on S1 the two checkers agree on every case.
+**C = 0 verdicts on S1:** extractor v0 extracts 0 real recommendations
+from every rendered case (only the spurious `Overview` heading block, 10
+unknown entries each) and the Lean import then fails (exit 1) before any
+`verify` runs, so detection is 0/8 and verdict coverage 0/17 — counted
+as misses per the design, not hidden. This is the same failure mode as
+the day10-v1 free-text check, now reproduced across all 17 cases: the
+extraction loss is the whole of the C-vs-D gap on S1 so far, not
+`verify`. Open: arm A runs on S1/S2 (one run per case, no re-runs),
+extractor v1 scope, the unknown-carrying importer path (open items (a)
+and (b) above), S3 holder (design §7), and the full results document
+(`evaluation/comparison-experiment-results.md`, checklist step 5).
+
 BERT is NOT in the MVP; measure rule-based baseline performance first.
 
 ### Comparison experiment (4 arms)

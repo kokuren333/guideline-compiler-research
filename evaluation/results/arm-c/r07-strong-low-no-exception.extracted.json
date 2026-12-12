@@ -1,0 +1,76 @@
+{
+  "recommendations": [
+    {
+      "id": "Overview",
+      "questionIds": [],
+      "population": {
+        "unknown": "missing required field"
+      },
+      "intervention": "",
+      "comparator": null,
+      "direction": "unknown",
+      "strength": "unknown",
+      "certainty": "unknown",
+      "evidenceIds": [],
+      "exceptionReason": null,
+      "reviewRecord": null,
+      "contraindications": {
+        "fls": true
+      },
+      "priorityOver": [],
+      "topic": ""
+    }
+  ],
+  "unknown": [
+    {
+      "recommendation": "Overview",
+      "field": "question",
+      "reason": "missing required field"
+    },
+    {
+      "recommendation": "Overview",
+      "field": "population",
+      "reason": "missing required field"
+    },
+    {
+      "recommendation": "Overview",
+      "field": "intervention",
+      "reason": "missing required field"
+    },
+    {
+      "recommendation": "Overview",
+      "field": "direction",
+      "reason": "missing required field"
+    },
+    {
+      "recommendation": "Overview",
+      "field": "strength",
+      "reason": "missing required field"
+    },
+    {
+      "recommendation": "Overview",
+      "field": "certainty",
+      "reason": "missing required field"
+    },
+    {
+      "recommendation": "Overview",
+      "field": "evidence",
+      "reason": "missing required field"
+    },
+    {
+      "recommendation": "Overview",
+      "field": "direction",
+      "reason": "unparseable value ''"
+    },
+    {
+      "recommendation": "Overview",
+      "field": "strength",
+      "reason": "unparseable value ''"
+    },
+    {
+      "recommendation": "Overview",
+      "field": "certainty",
+      "reason": "unparseable value ''"
+    }
+  ]
+}
