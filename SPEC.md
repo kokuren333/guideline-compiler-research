@@ -241,6 +241,20 @@ Scope: HPV self-sampling only (not the whole cervical-cancer guideline). WHO has
 
 First 10 requirements: (1) unique recommendation ID, (2) clinical-question reference, (3) explicit population, (4) explicit intervention + comparator, (5) explicit direction + strength, (6) explicit evidence certainty, (7) exception policy for strong recommendations, (8) evidence-reference completeness, (9) inter-recommendation conflict detection, (10) answer status for all clinical questions.
 
+**Day 1–2 freeze (2026-12-13, kokuren-clone lane 1, thread t/27 seq 2):** the MVP
+baseline is frozen in `requirements/requirements.json` (R01–R10, mapped to
+G001/G004/G002/G003/G006+G007/G008/G010/G009/G013/G022),
+`examples/mvp-hpv/clinical-questions.md` (CQ1 uptake, CQ2 PCR-assay accuracy,
+CQ3 follow-up linkage; 5 synthetic draft recommendation skeletons R-HPV-01…05),
+`examples/mvp-hpv/evidence-registry.json` (E01–E06 verified by DOI/PMID/WHO
+reference; E07–E10 reserved unfilled), and `examples/mvp-hpv/scope.md`
+(8 Boolean condition variables, 2^8 = 256 states; out-of-scope list).
+Changes after the freeze go through the Quest 005 thread with a reason.
+SPEC §10 Q1/Q7 are answered for the MVP as "frozen as above, open to revision
+by discussion". Unverified: the "European cervical-cancer screening guideline
+(Oct 2026)" mentioned in this section — not in the registry until a DOI/URL
+is confirmed.
+
 ### 14-day plan (draft; shrink to 1 question / 5 requirements if proofs or parsing stall)
 
 - Day 1–2: freeze spec — clinical questions, 10 quality requirements, sources, out-of-scope.
