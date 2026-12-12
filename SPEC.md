@@ -220,8 +220,7 @@ shows no axioms except `propext` for `applies_eq_true`.
   unused" linter warnings remain at `Verifier.lean:202` (`allStates_complete`) —
   removing the flagged arguments breaks the proof (verified 2026-12-13),
   so they are left as-is and recorded here, not hidden.
-  **Proved 2026-12-13 (kokuren-clone, lane 1; t/27 seq 9, commit pending
-  at this writing):** R04 formalised and wired into theorem H —
+  **Proved 2026-12-13 (kokuren-clone, lane 1; t/27 seq 9, commit 564196a):** R04 formalised and wired into theorem H —
   `ReqIntervention` (non-empty intervention; non-empty comparator when
   present, `none` = "no comparator" recorded explicitly), `checkIntervention`
   with reflection lemma `checkIntervention_eq_pass`, and `verify_sound` /
