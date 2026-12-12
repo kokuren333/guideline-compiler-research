@@ -82,6 +82,37 @@ lines (the frozen draft does, for all 5 recommendations):
   recommendation is about. Absent / `null` = `{"tru": true}` (no extra
   condition).
 
+## Prose rendering input format (v1, `--prose`)
+
+`--prose` parses the deterministic free-text rendering produced by
+`evaluation/ir_to_text.py` v1 — not general free text. Each recommendation
+is one `## Recommendation <ID> — <title>` block with one prose sentence
+per field:
+
+```markdown
+## Recommendation R-HPV-02 — PCR-based hrHPV DNA test on a self-collected sample
+
+This recommendation addresses CQ2.
+It applies to women aged 30-60.
+It applies when (a PCR-based assay is used) and (not (a signal-amplification assay is used)).
+The intervention is PCR-based hrHPV DNA test on a self-collected sample, compared with Same assay on a clinician-collected sample.
+The direction is for the intervention, the strength is conditional, and the certainty is moderate.
+The evidence is E03 and E04.
+The topic is pcr-assay-accuracy.
+```
+
+Condition prose uses the 8 frozen variable phrases (`women aged 30-60`,
+`pregnant`, `living with HIV`, `overdue for screening`, `offered a
+self-sample`, `a PCR-based assay is used`, `a signal-amplification assay
+is used`, `a positive HPV self-sample`), `and` / `or` / `not (...)`,
+parentheses, `in all cases` (`tru`), `in no case` (`fls`), and
+`an unparseable condition (<raw>)` (→ `{"unknown": <raw>}`). A phrase the
+parser does not recognise is recorded as unknown, never dropped.
+Multi-sentence lines are split before matching, so a line carrying several
+sentences does not swallow fields; `Exception reason:` / `Review record:`
+lines are taken whole-line. The direction phrase maps by `for ...` /
+`against ...` prefix, or `in an unrecognised direction (<raw>)` → raw.
+
 ## Unknown handling (retention rule, SPEC.md §2)
 
 Nothing is silently dropped. A value the extractor cannot parse is emitted

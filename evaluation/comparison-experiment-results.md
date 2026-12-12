@@ -158,3 +158,80 @@ decisions 2). No S3 run exists; nothing is reported for it.
   `python3 evaluation/score_arm_a.py` — exit 0.
 - Arm C: renderings under `evaluation/rendered/`; extracted JSON under
   `evaluation/results/arm-c/`.
+
+## Arm C v1 — extractor v1 (prose mode) on S1 (2026-12-13, this run)
+
+Extractor v1 (`extractor/cpg_extract.py --prose`, 25 unit tests OK) parses
+the deterministic `ir_to_text.py` v1 rendering: `## Recommendation <ID> —`
+headings, one prose sentence per field, condition prose back to CondExpr
+JSON (frozen 8 var phrases, `and`/`or`/`not`/parens, `in all cases` /
+`in no case`, `an unparseable condition (...)` → `{"unknown": ...}`),
+sentence splitting so multi-sentence lines do not swallow fields, and a
+`for ...` / `against ...` direction-prefix rule. Unrecognised phrases are
+recorded as unknown, never dropped (retention rule, SPEC §2).
+
+Runner: `python3 evaluation/run_arm_c.py` (extract + Lean driver per case,
+exit 0). Raw outputs `evaluation/results/arm-c-v1/*.extracted.json`.
+
+| Metric | Arm C v0 (baseline) | Arm C v1 (this run) | Arm D (reference) |
+|---|---|---|---|
+| Detection (violation cases) | 0/8 | **8/8** | 8/8 |
+| r07-strong-unknown (pending) | no verdict | pending | pending |
+| False rejection (control) | n/a | 0 | 0 |
+| False alarms | 0 | 0 | 0 |
+| 5 limits flagged | 0 (no verdict at all) | 0 | 0 |
+| Verdict coverage | 0/17 | **15/17** (+ 2 import-errors, same as D) | 15/17 (+ 2 import-errors) |
+| Field-level F1 (extractor) | 0 | **0.999** (1265/1266 source fields) | n/a |
+| Verdicts matching expected | 0/17 | **17/17** | 17/17 |
+| Verification time | import fails before `verify` | ~38 s for all 17 cases (extract + Lean driver; build excluded) | ~25 s Lean runner |
+
+The single lost field is the import-error-unknown-condvar population:
+source `{"var": "age99"}` renders as prose "age99", which is not a frozen
+var phrase, so v1 records it as unknown — and the extracted IR then
+import-errors exactly as the source case does in arm D. The
+import-error-unknown-direction case round-trips exactly (direction
+`"unknown"` kept, recorded in the unknown list) and import-errors as well.
+Both import-errors are preserved outcomes, not fixed: the importer is
+unchanged (open item (b) stays a thread decision).
+
+## Arm C v1 on day10-v1 (genuine free text, measurement only)
+
+v1 scope is the template, not general free text — but the same parser run
+on the day10-v1 draft measures how far template-shaped prose rules reach
+into genuine free text. Command: `python3 extractor/cpg_extract.py --prose
+examples/mvp-hpv/draft-freetext.md --registry ... --questions CQ1,CQ2,CQ3`
+(exit 0; output kept at `/tmp/day10-v1-prose.json` for this run, not
+committed — the draft itself is the committed artifact).
+
+| Metric | v0 | v1 (this run) |
+|---|---|---|
+| Recommendations recovered | 0/5 | **5/5** |
+| Field-level F1 vs `guideline.json` v0.1.0 | 0 (0/72, same field set) | **0.764** (55/72 source fields; 11/15 per rec) |
+| Unknown entries | 20 (2 spurious blocks × 10 fields) | 7 (5 population + 2 appliesWhen) |
+| Lean import of extracted IR | exit 1 (import error) | exit 1 (import error — unknown population) |
+
+Recovered exactly: questionIds, direction, strength, certainty,
+evidenceIds, topic for all 5 recs. Lost per rec: population (en-dash
+"30–60", extra clauses "in the general population", paraphrase "women
+with a positive HPV self-sample"), appliesWhen (paraphrased assay phrases,
+"is not used" instead of "not (...)"), intervention/comparator wording
+(paraphrased, incl. case difference "clinician-collected" vs
+"Clinician-collected"). No field was silently dropped: every loss is an
+`unknown` entry with recommendation + field + reason. The remaining gap is
+prose variation, not section loss — the v0 failure mode (headings not
+recognised, 0 recs) is gone.
+
+## Pre-registered expectations — update
+
+- **C < D on S1, gap attributable to extraction loss: NO LONGER HELD on the
+  template rendering.** With extractor v1, C matches D on all 17 S1 cases
+  (detection 8/8, same limits, same import-errors; F1 0.999). The C-vs-D
+  gap now lives only in genuine free text (day10-v1: F1 0.764, import
+  error before `verify`), i.e. the gap is a prose-variation gap, and the
+  measurement of it is the extraction loss on untemplated text.
+- **A lowest and most variable: still NOT HELD on the single-run sample;**
+  arm A repeat run (variance) remains open (open item (e)).
+- Open items (a)/(b) update: (a) v1 scope is now recorded (SPEC §10,
+  lane-1 record, t/27 seq 25) — template-only, rule-based; the
+  classical-NLP stage question stays open. (b) Importer unknown-carrying
+  path unchanged and still needs a thread proposal.

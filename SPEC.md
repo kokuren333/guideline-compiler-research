@@ -643,6 +643,15 @@ Passing 30 normal + 100 violation cases does not mean a 0% error rate on general
   not a decision procedure: frozen-data changes need explicit owner/L1
   approval going forward. See §5.2 H for the implementation record and
   the provisional-encoding note.
+- Extractor v1 scope (lane-1 record, 2026-12-13, t/27 seq 25 — not a Ren
+  decision): v1 parses exactly the deterministic prose rendering
+  `evaluation/ir_to_text.py` v1 (rule-based, stdlib-only), plus sentence
+  splitting so multi-sentence lines do not swallow fields. General free
+  text stays out of v1 scope; day10-v1 genuine free text is measured, not
+  claimed parsed (field F1 0.764, populations unknown and recorded). The
+  importer unknown-carrying path (open item (b) in
+  `evaluation/day10-freetext-check.md`) is NOT widened here — it changes
+  trust-boundary input handling and stays a thread decision.
 
 Open questions (still undecided):
 

@@ -1,0 +1,165 @@
+{
+  "recommendations": [
+    {
+      "id": "R-HPV-01",
+      "questionIds": [
+        "CQ1"
+      ],
+      "population": {
+        "var": "age30_60"
+      },
+      "intervention": "Offer HPV self-sampling as an additional approach",
+      "comparator": "Clinician-collected sampling",
+      "direction": "for",
+      "strength": "strong",
+      "certainty": "moderate",
+      "evidenceIds": [
+        "E99"
+      ],
+      "exceptionReason": null,
+      "reviewRecord": null,
+      "contraindications": {
+        "fls": true
+      },
+      "priorityOver": [],
+      "topic": "offer-self-sampling"
+    },
+    {
+      "id": "R-HPV-02",
+      "questionIds": [
+        "CQ2"
+      ],
+      "population": {
+        "var": "age30_60"
+      },
+      "intervention": "PCR-based hrHPV DNA test on a self-collected sample",
+      "comparator": "Same assay on a clinician-collected sample",
+      "direction": "for",
+      "strength": "conditional",
+      "certainty": "moderate",
+      "evidenceIds": [
+        "E03",
+        "E04"
+      ],
+      "exceptionReason": null,
+      "reviewRecord": null,
+      "contraindications": {
+        "fls": true
+      },
+      "priorityOver": [],
+      "topic": "pcr-assay-accuracy",
+      "appliesWhen": {
+        "and": [
+          {
+            "var": "pcrAssay"
+          },
+          {
+            "not": {
+              "var": "signalAssay"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "R-HPV-03",
+      "questionIds": [
+        "CQ2"
+      ],
+      "population": {
+        "var": "age30_60"
+      },
+      "intervention": "Signal-amplification hrHPV assay on a self-collected sample treated as equivalent",
+      "comparator": "Same assay on a clinician-collected sample",
+      "direction": "against",
+      "strength": "conditional",
+      "certainty": "low",
+      "evidenceIds": [
+        "E04"
+      ],
+      "exceptionReason": null,
+      "reviewRecord": null,
+      "contraindications": {
+        "fls": true
+      },
+      "priorityOver": [],
+      "topic": "signal-assay-equivalence",
+      "appliesWhen": {
+        "and": [
+          {
+            "var": "signalAssay"
+          },
+          {
+            "not": {
+              "var": "pcrAssay"
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "R-HPV-04",
+      "questionIds": [
+        "CQ3"
+      ],
+      "population": {
+        "var": "positiveSelfSample"
+      },
+      "intervention": "Triage on a provider-collected sample before treatment",
+      "comparator": "No specified triage pathway",
+      "direction": "for",
+      "strength": "strong",
+      "certainty": "low",
+      "evidenceIds": [
+        "E01",
+        "E02"
+      ],
+      "exceptionReason": "Strong recommendation on low certainty: linkage to follow-up after a positive self-sample is a patient-safety-critical step; the exception is recorded for review, not as a medical claim.",
+      "reviewRecord": "Recorded for GRADE-policy review (R07). Medical validity is out of scope for the formal verifier.",
+      "contraindications": {
+        "fls": true
+      },
+      "priorityOver": [],
+      "topic": "triage-linkage"
+    },
+    {
+      "id": "R-HPV-05",
+      "questionIds": [
+        "CQ1"
+      ],
+      "population": {
+        "and": [
+          {
+            "var": "age30_60"
+          },
+          {
+            "var": "overdue"
+          }
+        ]
+      },
+      "intervention": "Self-sampling offered within a service with a defined follow-up route",
+      "comparator": "Invitation letter only",
+      "direction": "for",
+      "strength": "conditional",
+      "certainty": "moderate",
+      "evidenceIds": [
+        "E01",
+        "E04"
+      ],
+      "exceptionReason": null,
+      "reviewRecord": null,
+      "contraindications": {
+        "fls": true
+      },
+      "priorityOver": [],
+      "topic": "follow-up-service"
+    }
+  ],
+  "unknown": [
+    {
+      "recommendation": "R-HPV-01",
+      "field": "evidence",
+      "reason": "unregistered evidence ID 'E99'"
+    }
+  ]
+}

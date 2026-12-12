@@ -21,6 +21,26 @@ Classical-NLP extractor. Rule-based first, BERT later (pinned weights, CPU only)
   (`clinical-questions.md` / `scope.md` / `evidence-registry.json`) are
   untouched; if the rendering disagrees with them, the frozen sources win.
 
+## v1 — prose rendering (Day 13–14, t/27 seq 25)
+
+- `cpg_extract.py --prose` — parses the deterministic prose rendering
+  produced by `evaluation/ir_to_text.py` v1 (`## Recommendation <ID> —`
+  headings, one prose sentence per field, condition prose back to CondExpr
+  JSON). Sentence splitting handles multi-sentence lines; a `for ...` /
+  `against ...` direction-prefix rule recovers the direction of looser
+  prose that keeps the same sentence shape. Scope is exactly that one
+  template, not general free text (SPEC §10, lane-1 record).
+- `test_cpg_extract.py` — 25 tests (stdlib `unittest`):
+  `python3 -m unittest discover -s extractor -v` from the repo root.
+  The prose round-trip test renders all 17 benchmark cases and requires
+  field-for-field equality with the source IR (except the two import-error
+  cases, where the unparseable field is recorded as unknown); the day10
+  test pins the partial recovery on genuine free text (5/5 recs, question
+  / direction / strength / certainty / evidence / topic correct,
+  populations + appliesWhen conditions unknown and recorded).
+- Runner: `evaluation/run_arm_c.py` — S1 with v1: 17/17 verdicts match,
+  detection 8/8, field F1 0.999; day10-v1: F1 0.764.
+
 ## Next (Day 8–9)
 
 - Lean JSON importer for the IR (consumes the v0 encoding in

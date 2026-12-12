@@ -16,8 +16,18 @@ recorded in the top-level "unknown" list with recommendation ID and field
 name. Exit 0 on a successful parse (even with unknowns); exit 1 only on
 structural failure (unreadable file, no recommendation block found).
 
+v1 — prose rendering (Day 13-14, sub-quest 005-E follow-up; t/27 seq 25).
+`--prose` parses the deterministic free-text rendering produced by
+`evaluation/ir_to_text.py` v1 ("## Recommendation <ID> — <title>" headings,
+fields as prose sentences). Scope is deliberately that one template, not
+general free text: the day10-v1 genuine free-text draft is still measured
+separately and is NOT claimed parsed by v1. A condition phrase the parser
+does not recognise is recorded as unknown (retention rule), never dropped.
+
 Usage:
     python3 cpg_extract.py <draft.md> [--registry evidence-registry.json]
+        [--questions CQ1,CQ2,CQ3]
+    python3 cpg_extract.py --prose <rendered.md> [--registry ...]
         [--questions CQ1,CQ2,CQ3]
 """
 
@@ -53,6 +63,7 @@ FIELD_KEYS = {
     "contraindications": "contraindications",
     "topic": "topic",
     "applieswhen": "appliesWhen",
+    "priorityover": "priorityOver",
 }
 
 REQUIRED_FIELDS = ("question", "population", "intervention",
@@ -151,16 +162,30 @@ def _optional_text(value):
     return None if value in ("", "-", "none", "None") else value
 
 
-def parse_block(rec_id, lines, registry, questions):
-    """Parse one recommendation block. Returns (record, unknowns)."""
-    fields, unknowns = {}, []
-    for line in lines:
-        m = _FIELD_RE.match(line)
-        if not m:
-            continue
-        key = m.group(1).lower()
-        if key in FIELD_KEYS:
-            fields[key] = m.group(2).strip()
+def parse_block(rec_id, lines, registry, questions,
+                cond_parser=parse_condexpr, fields=None):
+    """Parse one recommendation block. Returns (record, unknowns).
+
+    `lines` is the v0 controlled-format block (`- Field: value` lines);
+    pass `fields` directly (prose v1) to skip line extraction. `cond_parser`
+    parses condition expressions: `parse_condexpr` (v0 syntax) or
+    `parse_prose_condexpr` (v1 template prose).
+    """
+    if fields is None:
+        fields = {}
+        for line in lines:
+            m = _FIELD_RE.match(line)
+            if not m:
+                continue
+            key = m.group(1).lower()
+            if key in FIELD_KEYS:
+                fields[key] = m.group(2).strip()
+    return _build_record(rec_id, fields, registry, questions, cond_parser)
+
+
+def _build_record(rec_id, fields, registry, questions, cond_parser):
+    """Build one IR record from extracted fields. Returns (record, unknowns)."""
+    unknowns = []
     for req in REQUIRED_FIELDS:
         if req not in fields:
             unknowns.append({"recommendation": rec_id, "field": req,
@@ -183,7 +208,7 @@ def parse_block(rec_id, lines, registry, questions):
     # population (CondExpr JSON)
     if "population" in fields:
         try:
-            record["population"] = parse_condexpr(fields["population"])
+            record["population"] = cond_parser(fields["population"])
         except ParseError as e:
             record["population"] = {"unknown": str(e)}
             unknowns.append({"recommendation": rec_id, "field": "population",
@@ -235,13 +260,17 @@ def parse_block(rec_id, lines, registry, questions):
         record["contraindications"] = {"fls": True}
     else:
         try:
-            record["contraindications"] = parse_condexpr(raw_contra)
+            record["contraindications"] = cond_parser(raw_contra)
         except ParseError as e:
             record["contraindications"] = {"unknown": str(e)}
             unknowns.append({"recommendation": rec_id,
                              "field": "contraindications", "reason": str(e)})
 
-    record["priorityOver"] = []
+    # priorityOver (R09; v0 controlled format never carried it, prose v1 does)
+    if "priorityover" in fields:
+        record["priorityOver"] = _split_list(fields["priorityover"])
+    else:
+        record["priorityOver"] = []
 
     # R09 (t/27 seq 12): optional intervention-identity key and extra
     # applicability condition. Topic is emitted always ("" = unkeyed,
@@ -251,7 +280,7 @@ def parse_block(rec_id, lines, registry, questions):
     record["topic"] = fields.get("topic", "").strip()
     if "applieswhen" in fields:
         try:
-            record["appliesWhen"] = parse_condexpr(fields["applieswhen"])
+            record["appliesWhen"] = cond_parser(fields["applieswhen"])
         except ParseError as e:
             record["appliesWhen"] = {"unknown": str(e)}
             unknowns.append({"recommendation": rec_id,
@@ -276,6 +305,304 @@ def parse_draft(text, registry=None, questions=None):
     return {"recommendations": recommendations, "unknown": unknowns}
 
 
+# --- v1: prose rendering (ir_to_text.py v1 template) -------------------
+#
+# Scope (t/27 seq 25, lane-1 record): exactly the deterministic template
+# `evaluation/ir_to_text.py` v1 produces — "## Recommendation <ID> — <title>"
+# headings, one prose sentence per field. General free text (day10-v1) is
+# NOT in scope; unrecognised phrases are recorded as unknown (retention
+# rule), never silently dropped, and a prose parse still exits 0.
+
+# Inverse of evaluation/ir_to_text.py VAR_PROSE (same 8 frozen variables).
+VAR_PROSE = {
+    "age30_60": "women aged 30-60",
+    "pregnant": "pregnant",
+    "livingWithHIV": "living with HIV",
+    "overdue": "overdue for screening",
+    "selfSampleOffered": "offered a self-sample",
+    "pcrAssay": "a PCR-based assay is used",
+    "signalAssay": "a signal-amplification assay is used",
+    "positiveSelfSample": "a positive HPV self-sample",
+}
+_PROSE_VARS = sorted(VAR_PROSE.items(), key=lambda kv: -len(kv[1]))
+
+
+class _ProseCondParser:
+    """Recursive descent over template condition prose.
+
+    Grammar (as rendered by ir_to_text.py v1):
+      expr  := or_expr
+      or    := and_expr (" or " and_expr)*
+      and   := unary (" and " unary)*
+      unary := "not" "(" expr ")" | "(" expr ")" | var-phrase
+             | "in all cases" | "in no case"
+             | "an unparseable condition (" <raw> ")"
+    """
+
+    def __init__(self, text):
+        self.s = text.strip()
+        self.i = 0
+
+    def _ws(self):
+        while self.i < len(self.s) and self.s[self.i].isspace():
+            self.i += 1
+
+    def _word(self, word):
+        self._ws()
+        if self.s.startswith(word, self.i):
+            end = self.i + len(word)
+            if end == len(self.s) or not (self.s[end].isalnum()
+                                          or self.s[end] == "_"):
+                self.i = end
+                return True
+        return False
+
+    def _expect(self, ch):
+        self._ws()
+        if self.i < len(self.s) and self.s[self.i] == ch:
+            self.i += 1
+            return
+        raise ParseError("expected %r at position %d in %r"
+                         % (ch, self.i, self.s))
+
+    def parse(self):
+        node = self._or()
+        self._ws()
+        if self.i != len(self.s):
+            raise ParseError("trailing condition text %r" % self.s[self.i:])
+        return node
+
+    def _or(self):
+        node = self._and()
+        while self._word("or"):
+            node = {"or": [node, self._and()]}
+        return node
+
+    def _and(self):
+        node = self._unary()
+        while self._word("and"):
+            node = {"and": [node, self._unary()]}
+        return node
+
+    def _unary(self):
+        self._ws()
+        if self.s.startswith("not", self.i):
+            end = self.i + 3
+            if end < len(self.s) and self.s[end].isspace():
+                self.i = end
+                self._expect("(")
+                node = self._or()
+                self._expect(")")
+                return {"not": node}
+        if self.i < len(self.s) and self.s[self.i] == "(":
+            self.i += 1
+            node = self._or()
+            self._expect(")")
+            return node
+        for lit, node in (("in all cases", {"tru": True}),
+                          ("in no case", {"fls": True})):
+            if self.s.startswith(lit, self.i):
+                end = self.i + len(lit)
+                if end == len(self.s) or not (self.s[end].isalnum()
+                                              or self.s[end] == "_"):
+                    self.i = end
+                    return node
+        if self.s.startswith("an unparseable condition (", self.i):
+            start = self.i + len("an unparseable condition (")
+            depth, j = 1, start
+            while j < len(self.s) and depth:
+                if self.s[j] == "(":
+                    depth += 1
+                elif self.s[j] == ")":
+                    depth -= 1
+                j += 1
+            if depth:
+                raise ParseError("unterminated unparseable condition in %r"
+                                 % self.s)
+            inner = self.s[start:j - 1]
+            self.i = j
+            return {"unknown": inner}
+        for var, phrase in _PROSE_VARS:
+            if self.s.startswith(phrase, self.i):
+                end = self.i + len(phrase)
+                if end == len(self.s) or not (self.s[end].isalnum()
+                                              or self.s[end] == "_"):
+                    self.i = end
+                    return {"var": var}
+        raise ParseError("unrecognised condition phrase %r"
+                         % self.s[self.i:self.i + 40])
+
+
+def parse_prose_condexpr(text):
+    """Parse template condition prose to CondExpr JSON. Raises ParseError."""
+    return _ProseCondParser(text).parse()
+
+
+_PROSE_HEADING_RE = re.compile(r"^## Recommendation (\S+) — .*$",
+                                re.MULTILINE)
+_Q_SENT_RE = re.compile(r"^This recommendation addresses (.+)\.$")
+_POP_SENT_RE = re.compile(r"^It applies to (.+)\.$")
+_AW_SENT_RE = re.compile(r"^It applies when (.+)\.$")
+_CONTRA_SENT_RE = re.compile(r"^It does not apply when (.+)\.$")
+_INTV_SENT_RE = re.compile(r"^The intervention is (.+)\.$")
+_DIR_SENT_RE = re.compile(r"^The direction is (.+), the strength is (\S+), "
+                          r"and the certainty is (.+)\.$")
+_EV_SENT_RE = re.compile(r"^The evidence is (.+)\.$")
+_TOPIC_SENT_RE = re.compile(r"^The topic is (.+)\.$")
+_PRIO_SENT_RE = re.compile(r"^This recommendation takes priority over (.+)\.$")
+_UNRECOG_DIR_RE = re.compile(r"^in an unrecognised direction \((.+)\)$")
+
+
+def _split_id_list(value):
+    """Split "E01, E02 and E03" / "CQ1 and CQ2" into IDs."""
+    return [p for p in re.split(r"\s*,\s*|\s+and\s+", value.strip()) if p]
+
+
+def _prose_direction(phrase):
+    """Map a rendered direction phrase to the closed vocabulary.
+
+    Template forms: "for the intervention" / "against the intervention" /
+    "in an unrecognised direction (<raw>)". The "for ..."/"against ..."
+    prefix rule also recovers the direction of looser prose that keeps the
+    same sentence shape (e.g. day10-v1 "for offering self-sampling").
+    """
+    if phrase.startswith("for "):
+        return "for"
+    if phrase.startswith("against "):
+        return "against"
+    m = _UNRECOG_DIR_RE.match(phrase)
+    if m:
+        return m.group(1)
+    return phrase
+
+
+def _split_intervention(text):
+    """Split "X, compared with Y." / "X, with no specified comparator.".
+
+    Returns (intervention, comparator-or-None)."""
+    if text.endswith(", with no specified comparator"):
+        return text[:-len(", with no specified comparator")], None
+    if ", compared with " in text:
+        head, tail = text.rsplit(", compared with ", 1)
+        return head, tail
+    return text, None
+
+
+def _split_sentences(line):
+    """Split one prose line into sentences on ". " + capital.
+
+    The template renders one sentence per line, so this is a no-op there;
+    genuine free text (day10-v1) packs several sentences per line. Splitting
+    keeps the sentence patterns anchored instead of greedily swallowing the
+    whole line. Exception / review lines are handled whole-line by the
+    caller (their internal ". " must not truncate them).
+    """
+    line = line.strip()
+    if not line:
+        return []
+    parts = re.split(r"\.\s+(?=[A-Z])", line)
+    out = []
+    for p in parts:
+        p = p.strip()
+        if not p:
+            continue
+        if not p.endswith("."):
+            p += "."
+        out.append(p)
+    return out
+
+
+def parse_prose_block(rec_id, lines, registry, questions):
+    """Parse one prose recommendation block. Returns (record, unknowns)."""
+    fields = {}
+    for raw_line in lines:
+        line = raw_line.strip()
+        if line.startswith("Exception reason: "):
+            fields["exception"] = line[len("Exception reason: "):]
+            continue
+        if line.startswith("Review record: "):
+            fields["review"] = line[len("Review record: "):]
+            continue
+        for sentence in _split_sentences(line):
+            _match_prose_sentence(sentence, fields)
+    return _build_record(rec_id, fields, registry, questions,
+                         parse_prose_condexpr)
+
+
+def _match_prose_sentence(line, fields):
+    """Match one prose sentence against the template patterns."""
+    m = _Q_SENT_RE.match(line)
+    if m:
+        q = m.group(1)
+        fields["question"] = ("" if q == "no clinical question"
+                              else ", ".join(_split_id_list(q)))
+        return
+    m = _POP_SENT_RE.match(line)
+    if m:
+        # Genuine free text can continue the population sentence with
+        # ", and it applies when ...": split the appliesWhen clause out
+        # so it is recorded (as unknown if unparseable) instead of being
+        # silently absorbed into the population.
+        pop = m.group(1)
+        parts = re.split(r",?\s+and it applies when\s+", pop, maxsplit=1)
+        fields["population"] = parts[0]
+        if len(parts) == 2:
+            fields["applieswhen"] = parts[1]
+        return
+    m = _AW_SENT_RE.match(line)
+    if m:
+        fields["applieswhen"] = m.group(1)
+        return
+    m = _CONTRA_SENT_RE.match(line)
+    if m:
+        fields["contraindications"] = m.group(1)
+        return
+    m = _INTV_SENT_RE.match(line)
+    if m:
+        itv, comp = _split_intervention(m.group(1))
+        fields["intervention"] = itv
+        fields["comparator"] = comp if comp is not None else "-"
+        return
+    m = _DIR_SENT_RE.match(line)
+    if m:
+        fields["direction"] = _prose_direction(m.group(1))
+        fields["strength"] = m.group(2)
+        fields["certainty"] = m.group(3)
+        return
+    m = _EV_SENT_RE.match(line)
+    if m:
+        ev = m.group(1)
+        fields["evidence"] = ("" if ev == "no evidence cited"
+                              else ", ".join(_split_id_list(ev)))
+        return
+    m = _TOPIC_SENT_RE.match(line)
+    if m:
+        fields["topic"] = m.group(1)
+        return
+    m = _PRIO_SENT_RE.match(line)
+    if m:
+        fields["priorityover"] = ", ".join(_split_id_list(m.group(1)))
+        return
+
+
+def parse_prose_draft(text, registry=None, questions=None):
+    """Parse a whole ir_to_text v1 rendering. Returns the IR JSON dict."""
+    matches = list(_PROSE_HEADING_RE.finditer(text))
+    if not matches:
+        raise ParseError("no prose recommendation block "
+                         "(## Recommendation <ID> — ...) found")
+    recommendations, unknowns = [], []
+    for i, m in enumerate(matches):
+        start, end = m.end(), (matches[i + 1].start() if i + 1 < len(matches)
+                               else len(text))
+        lines = text[start:end].splitlines()
+        record, block_unknowns = parse_prose_block(m.group(1), lines,
+                                                   registry, questions)
+        recommendations.append(record)
+        unknowns.extend(block_unknowns)
+    return {"recommendations": recommendations, "unknown": unknowns}
+
+
 def load_registry(path):
     with open(path, encoding="utf-8") as f:
         data = json.load(f)
@@ -291,8 +618,13 @@ def load_registry(path):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(
-        description="Rule-based extractor v0: controlled draft -> IR JSON.")
-    parser.add_argument("draft", help="controlled Markdown draft file")
+        description="Rule-based extractor: controlled draft (v0) or "
+                    "ir_to_text v1 prose rendering (--prose, v1) -> IR JSON.")
+    parser.add_argument("draft", help="controlled Markdown draft file, "
+                        "or --prose rendering file")
+    parser.add_argument("--prose", action="store_true",
+                        help="parse an ir_to_text.py v1 prose rendering "
+                             "instead of the v0 controlled format")
     parser.add_argument("--registry",
                         help="evidence registry JSON (evidence-registry.json)")
     parser.add_argument("--questions",
@@ -313,7 +645,12 @@ def main(argv=None):
             return 1
     questions = _split_list(args.questions) if args.questions else None
     try:
-        result = parse_draft(text, registry=registry, questions=questions)
+        if args.prose:
+            result = parse_prose_draft(text, registry=registry,
+                                       questions=questions)
+        else:
+            result = parse_draft(text, registry=registry,
+                                 questions=questions)
     except ParseError as e:
         print("error: %s" % e, file=sys.stderr)
         return 1

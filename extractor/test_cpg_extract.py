@@ -219,5 +219,159 @@ class TestCliDeterminism(unittest.TestCase):
         self.assertEqual(data["unknown"], [])
 
 
+class TestProseCondExpr(unittest.TestCase):
+    """v1 template condition prose -> CondExpr JSON."""
+
+    def test_single_var_phrase(self):
+        self.assertEqual(
+            cpg_extract.parse_prose_condexpr("women aged 30-60"),
+            {"var": "age30_60"})
+        self.assertEqual(
+            cpg_extract.parse_prose_condexpr("a positive HPV self-sample"),
+            {"var": "positiveSelfSample"})
+
+    def test_and_or_not_parens(self):
+        self.assertEqual(
+            cpg_extract.parse_prose_condexpr(
+                "(a PCR-based assay is used) and "
+                "(not (a signal-amplification assay is used))"),
+            {"and": [{"var": "pcrAssay"},
+                     {"not": {"var": "signalAssay"}}]})
+        self.assertEqual(
+            cpg_extract.parse_prose_condexpr(
+                "(women aged 30-60) and (overdue for screening)"),
+            {"and": [{"var": "age30_60"}, {"var": "overdue"}]})
+
+    def test_trivial(self):
+        self.assertEqual(cpg_extract.parse_prose_condexpr("in all cases"),
+                         {"tru": True})
+        self.assertEqual(cpg_extract.parse_prose_condexpr("in no case"),
+                         {"fls": True})
+
+    def test_unparseable_condition_round_trips(self):
+        self.assertEqual(
+            cpg_extract.parse_prose_condexpr(
+                "an unparseable condition (unknown var age99)"),
+            {"unknown": "unknown var age99"})
+
+    def test_unknown_phrase_is_a_parse_error(self):
+        with self.assertRaises(cpg_extract.ParseError):
+            cpg_extract.parse_prose_condexpr("age99")
+
+
+class TestProseRoundTrip(unittest.TestCase):
+    """ir_to_text v1 rendering -> prose extraction == source IR (S1).
+
+    Every benchmark case is rendered deterministically and re-extracted;
+    the extracted recommendations must equal the source case JSON
+    field-for-field, except the two import-error cases, where the
+    unparseable field is recorded as unknown (retention rule) instead.
+    """
+
+    def setUp(self):
+        sys.path.insert(0, os.path.join(ROOT, "evaluation"))
+        import ir_to_text  # noqa: E402
+        self.ir_to_text = ir_to_text
+        jsonl = os.path.join(ROOT, "benchmarks", "benchmark.jsonl")
+        with open(jsonl, encoding="utf-8") as f:
+            self.cases = [json.loads(l) for l in f if l.strip()]
+        registry = cpg_extract.load_registry(
+            os.path.join(ROOT, "examples", "mvp-hpv",
+                         "evidence-registry.json"))
+        self.registry = registry
+
+    def _extract(self, case):
+        src_path = os.path.join(ROOT, "benchmarks", case["file"])
+        with open(src_path, encoding="utf-8") as f:
+            src = json.load(f)
+        text = self.ir_to_text.render_file(src_path)
+        got = cpg_extract.parse_prose_draft(
+            text, registry=self.registry, questions=["CQ1", "CQ2", "CQ3"])
+        return src, got
+
+    def test_all_s1_cases_round_trip(self):
+        for case in self.cases:
+            src, got = self._extract(case)
+            with self.subTest(case=case["id"]):
+                self.assertEqual(len(got["recommendations"]),
+                                 len(src["recommendations"]), case["id"])
+                for srec, grec in zip(src["recommendations"],
+                                      got["recommendations"]):
+                    if (case["id"] == "import-error-unknown-condvar"
+                            and srec["id"] == "R-HPV-01"):
+                        self.assertIn("unknown", grec["population"])
+                        continue
+                    self.assertEqual(grec, srec, case["id"])
+
+    def test_unknown_lists(self):
+        for case in self.cases:
+            src, got = self._extract(case)
+            with self.subTest(case=case["id"]):
+                if case["id"] == "import-error-unknown-direction":
+                    self.assertEqual(len(got["unknown"]), 1, case["id"])
+                    self.assertEqual(got["unknown"][0]["field"], "direction")
+                elif case["id"] == "import-error-unknown-condvar":
+                    self.assertEqual(len(got["unknown"]), 1, case["id"])
+                    self.assertEqual(got["unknown"][0]["field"], "population")
+                elif case["id"] == "r08-unknown-evidence":
+                    # E99 is unregistered by design; recorded, not dropped.
+                    self.assertEqual(len(got["unknown"]), 1, case["id"])
+                    self.assertEqual(got["unknown"][0]["field"], "evidence")
+                    self.assertIn("E99", got["unknown"][0]["reason"])
+                else:
+                    self.assertEqual(got["unknown"], [], case["id"])
+
+
+class TestProseDay10(unittest.TestCase):
+    """v1 on the genuine free-text draft day10-v1: partial, pinned.
+
+    v1 scope is the ir_to_text template, not general free text; day10-v1
+    is a measurement, not a target. What v1 recovers here (sentence
+    splitting + direction-prefix rule): all 5 recommendations with
+    question / direction / strength / certainty / evidence / topic
+    correct. What it does not: populations (en-dash, extra clauses,
+    paraphrase) and appliesWhen conditions (paraphrased assay phrases,
+    "is not used" instead of "not (...)") stay unknown and recorded.
+    """
+
+    def test_day10_v1_partial_recovery(self):
+        draft = os.path.join(ROOT, "examples", "mvp-hpv",
+                             "draft-freetext.md")
+        with open(draft, encoding="utf-8") as f:
+            text = f.read()
+        registry = cpg_extract.load_registry(
+            os.path.join(ROOT, "examples", "mvp-hpv",
+                         "evidence-registry.json"))
+        result = cpg_extract.parse_prose_draft(
+            text, registry=registry, questions=["CQ1", "CQ2", "CQ3"])
+        self.assertEqual(len(result["recommendations"]), 5)
+        got = {r["id"]: r for r in result["recommendations"]}
+        expected = {
+            "R-HPV-01": ("CQ1", "for", "strong", "moderate", ["E01"]),
+            "R-HPV-02": ("CQ2", "for", "conditional", "moderate",
+                         ["E03", "E04"]),
+            "R-HPV-03": ("CQ2", "against", "conditional", "low", ["E04"]),
+            "R-HPV-04": ("CQ3", "for", "strong", "low", ["E01", "E02"]),
+            "R-HPV-05": ("CQ1", "for", "conditional", "moderate",
+                         ["E01", "E04"]),
+        }
+        for rid, (q, d, s, c, ev) in expected.items():
+            r = got[rid]
+            self.assertEqual(r["questionIds"], [q], rid)
+            self.assertEqual(r["direction"], d, rid)
+            self.assertEqual(r["strength"], s, rid)
+            self.assertEqual(r["certainty"], c, rid)
+            self.assertEqual(r["evidenceIds"], ev, rid)
+            self.assertIn("unknown", r["population"], rid)
+        # Every population + both appliesWhen conditions are unknown and
+        # recorded — nothing silently dropped.
+        pop_unknown = [u for u in result["unknown"]
+                       if u["field"] == "population"]
+        self.assertEqual(len(pop_unknown), 5)
+        aw_unknown = [u for u in result["unknown"]
+                      if u["field"] == "appliesWhen"]
+        self.assertEqual(len(aw_unknown), 2)
+
+
 if __name__ == "__main__":
     unittest.main()
