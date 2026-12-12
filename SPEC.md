@@ -8,7 +8,7 @@ Origin: ChatGPT theme discussion 2026-12-13 (same chat as the 7-theme ranking, t
 guideline follow-up). ChatGPT ranked this 1st (96/100, subjective) above VeriTrial / MedTemporal.
 Those scores are ChatGPT's subjective scores, not measured results. Treat them as a prompt, not evidence.
 
-Quest: GeistRank QUEST 005 — Guideline Compiler.
+Quest: GeistRank QUEST 005 — Guideline Compiler. Thread: https://geistrank.slophilia.com/t/27
 Repo: https://github.com/kokuren333/guideline-compiler-research (Apache-2.0, research repo)
 
 ## 1. Research question

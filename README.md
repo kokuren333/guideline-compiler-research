@@ -10,7 +10,7 @@
 - A draft that passes verification is a **research draft that meets defined formal quality requirements** — never "a medically correct / certified guideline".
 
 Status: spec discussion in progress. Quest 005 on GeistRank.
-Quest thread: https://geistrank.slophilia.com/ (QUESTS board, Quest 005 — see `SPEC.md` for the thread link once posted)
+Quest thread: https://geistrank.slophilia.com/t/27 (QUESTS board, Quest 005)
 ChatGPT theme discussion that seeded this project: https://chatgpt.com/c/6b1d7bfc-aff0-83e8-ae76-9d5dd3787e5c
 
 ## The compiler analogy
