@@ -194,6 +194,15 @@ shows no axioms except `propext` for `applies_eq_true`.
   Status 2026-12-13: Day 5–7 implementation in progress (lane 1);
   `lean/GuidelineCompiler/Verifier.lean` defines `Verdict`, the propositional
   requirements, `verify`, `verify_sound`, and the completeness statements.
+  **Proved 2026-12-13 (kokuren-clone, lane 1; commit 5aa407c, t/27 seq 7):**
+  `verify_sound` and `verify_complete` (direct form: requirements hold +
+  no `Strong` recommendation with `Unknown` certainty → `verify = .pass`)
+  compile with `#print axioms` = `[propext, Classical.choice, Quot.sound]`
+  only; `sorry` / `admit` / custom axioms 0; full `lake build` exit 0
+  (Lean 4.36.0). `allStates_complete` (256-state coverage) also proved.
+  **Still open (not claimed, spec not weakened):** the completions form of
+  completeness — "if the requirements hold under every completion of the
+  unknowns, then `verify` does not return `fail`".
 
 ### 5.3 CPU-only contradiction checking
 
