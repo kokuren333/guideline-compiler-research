@@ -16,7 +16,9 @@ This module is the checker whose soundness is theorem H (SPEC.md §5.2):
   * `verify_complete`: `MeetsRequirements → no Unknown among strong
     recommendations → verify = pass` (direct form, no-unknown case).
   * `verify_no_fail_of_completions`: if the requirements hold under every
-    completion of the unknowns, then `verify` does not return `fail`.
+    completion of the unknowns, then `verify` does not return `fail`
+    (proved 2026-12-13; see also `strong_unknown_has_exception`, which
+    records which way a `pending` verdict resolves).
 
 Scope: the four frozen checks R01 / R02 / R07 / R08 plus the exhaustive
 conflict check R09 over the 256 states (SPEC §5.2 A). R03–R06 / R10 are
@@ -253,9 +255,9 @@ theorem checkIdsUnique_eq_pass {rs : List Recommendation} :
   · intro h
     by_cases hb : idsUnique rs = true
     · exact (idsUnique_eq_true rs).mp hb
-    · rw [if_neg (by simp [hb])] at h; cases h
+    · rw [ite_eq_right (by simp [hb])] at h; cases h
   · intro h
-    rw [if_pos ((idsUnique_eq_true rs).mpr h)]
+    rw [ite_eq_left ((idsUnique_eq_true rs).mpr h)]
 
 /-! ### R02: clinical-question references -/
 
@@ -279,9 +281,9 @@ theorem checkQuestions_eq_pass {qs : List String} {rs : List Recommendation} :
   · intro h
     by_cases hb : questionsReferenced qs rs = true
     · exact (questionsReferenced_eq_true).mp hb
-    · rw [if_neg (by simp [hb])] at h; cases h
+    · rw [ite_eq_right (by simp [hb])] at h; cases h
   · intro h
-    rw [if_pos ((questionsReferenced_eq_true).mpr h)]
+    rw [ite_eq_left ((questionsReferenced_eq_true).mpr h)]
 
 /-! ### R07: GRADE exception policy (tri-state) -/
 
@@ -303,14 +305,14 @@ theorem gradeVerdict_pass_policy (r : Recommendation) :
       by_cases hcond : (r.exceptionReason.isSome && r.reviewRecord.isSome) = true
       · rw [Bool.and_eq_true] at hcond
         exact hcond
-      · rw [if_neg hcond] at h
+      · rw [ite_eq_right hcond] at h
         cases h
     | VeryLow =>
       simp only [gradeVerdict, hst, hce] at h
       by_cases hcond : (r.exceptionReason.isSome && r.reviewRecord.isSome) = true
       · rw [Bool.and_eq_true] at hcond
         exact hcond
-      · rw [if_neg hcond] at h
+      · rw [ite_eq_right hcond] at h
         cases h
     | Unknown => exact absurd hc (by simp [hce])
   | Conditional => exact absurd hs (by simp [hst])
@@ -335,13 +337,13 @@ theorem gradeVerdict_pass_of_policy (r : Recommendation) :
       have hcond : (r.exceptionReason.isSome && r.reviewRecord.isSome) = true := by
         rw [Bool.and_eq_true]; exact ⟨he, hrw⟩
       simp only [gradeVerdict, hst, hce]
-      rw [if_pos hcond]
+      rw [ite_eq_left hcond]
     | VeryLow =>
       have ⟨he, hrw⟩ := hpol hst (Or.inr hce)
       have hcond : (r.exceptionReason.isSome && r.reviewRecord.isSome) = true := by
         rw [Bool.and_eq_true]; exact ⟨he, hrw⟩
       simp only [gradeVerdict, hst, hce]
-      rw [if_pos hcond]
+      rw [ite_eq_left hcond]
     | Unknown => exact absurd hce (hnu hst)
   | Conditional => simp [gradeVerdict, hst]
 
@@ -388,9 +390,9 @@ theorem checkRefs_eq_pass {g : Guideline} :
   · intro h
     by_cases hb : refsComplete g.evidenceRegistry g.recommendations = true
     · exact (refsComplete_eq_true).mp hb
-    · rw [if_neg (by simp [hb])] at h; cases h
+    · rw [ite_eq_right (by simp [hb])] at h; cases h
   · intro h
-    rw [if_pos ((refsComplete_eq_true).mpr h)]
+    rw [ite_eq_left ((refsComplete_eq_true).mpr h)]
 
 /-! ### R09: conflict checking (exhaustive over the 256 states) -/
 
@@ -515,7 +517,7 @@ theorem checkConflicts_eq_pass {g : Guideline} :
   constructor
   · intro h
     by_cases hb : anyConflict g.recommendations = true
-    · rw [if_pos hb] at h; cases h
+    · rw [ite_eq_left hb] at h; cases h
     · have hb2 : anyConflict g.recommendations = false := by
         cases hc : anyConflict g.recommendations <;> simp_all
       exact anyConflict_eq_false hb2
@@ -524,7 +526,7 @@ theorem checkConflicts_eq_pass {g : Guideline} :
       intro hc
       obtain ⟨a, ha, b, hb2, hab⟩ := anyConflict_exists hc
       exact h a ha b hb2 hab
-    rw [if_neg hb]
+    rw [ite_eq_right hb]
 
 /-! ### Theorem H: soundness and completeness -/
 
@@ -553,9 +555,9 @@ theorem verify_sound (qs : List String) (g : Guideline) :
 
 /-- **Completeness (theorem H, direct form).** If a draft meets the
     requirements and no strong recommendation has unknown certainty, the
-    verifier passes it. The full completions form ("if the requirements hold
+    verifier passes it. The completions form ("if the requirements hold
     under every completion of the unknowns, then `verify` does not return
-    `fail`") is the next slice; it is NOT claimed here. -/
+    `fail`") is `verify_no_fail_of_completions` below. -/
 theorem verify_complete (qs : List String) (g : Guideline) :
     MeetsRequirements qs g →
       (∀ r ∈ g.recommendations, r.strength = Strength.Strong →
@@ -577,6 +579,319 @@ theorem verify_complete (qs : List String) (g : Guideline) :
     · exact hnou r hr
   · exact (checkRefs_eq_pass).mpr h4
   · exact (checkConflicts_eq_pass).mpr h5
+
+/-! ### Completions form of completeness (Ren decision 2026-12-13 (b)) -/
+
+/-- Resolve the `Unknown` certainty of one recommendation with a supplied
+    known certainty `σ r`; a recommendation whose certainty is already known
+    is returned unchanged. Only the `certainty` field ever changes. -/
+def completeCertainty (σ : Recommendation → Certainty) (r : Recommendation) :
+    Recommendation :=
+  if r.certainty = .Unknown then { r with certainty := σ r } else r
+
+/-- Resolve every `Unknown` certainty in a draft via `σ`. The evidence
+    registry is unchanged. -/
+def completeGuideline (σ : Recommendation → Certainty) (g : Guideline) : Guideline :=
+  { recommendations := g.recommendations.map (completeCertainty σ),
+    evidenceRegistry := g.evidenceRegistry }
+
+/-- A recommendation whose certainty is already known is untouched by
+    completion. -/
+theorem completeCertainty_eq_self {σ : Recommendation → Certainty} {r : Recommendation}
+    (h : r.certainty ≠ Certainty.Unknown) : completeCertainty σ r = r := by
+  unfold completeCertainty
+  rw [ite_eq_right h]
+
+/-- Completion only ever changes `certainty`: every other field is preserved. -/
+theorem completeCertainty_id {σ : Recommendation → Certainty} {r : Recommendation} :
+    (completeCertainty σ r).id = r.id := by
+  by_cases h : r.certainty = Certainty.Unknown <;> simp [completeCertainty, h]
+
+theorem completeCertainty_questionIds {σ : Recommendation → Certainty}
+    {r : Recommendation} :
+    (completeCertainty σ r).questionIds = r.questionIds := by
+  by_cases h : r.certainty = Certainty.Unknown <;> simp [completeCertainty, h]
+
+theorem completeCertainty_population {σ : Recommendation → Certainty}
+    {r : Recommendation} :
+    (completeCertainty σ r).population = r.population := by
+  by_cases h : r.certainty = Certainty.Unknown <;> simp [completeCertainty, h]
+
+theorem completeCertainty_direction {σ : Recommendation → Certainty}
+    {r : Recommendation} :
+    (completeCertainty σ r).direction = r.direction := by
+  by_cases h : r.certainty = Certainty.Unknown <;> simp [completeCertainty, h]
+
+theorem completeCertainty_strength {σ : Recommendation → Certainty}
+    {r : Recommendation} :
+    (completeCertainty σ r).strength = r.strength := by
+  by_cases h : r.certainty = Certainty.Unknown <;> simp [completeCertainty, h]
+
+theorem completeCertainty_evidenceIds {σ : Recommendation → Certainty}
+    {r : Recommendation} :
+    (completeCertainty σ r).evidenceIds = r.evidenceIds := by
+  by_cases h : r.certainty = Certainty.Unknown <;> simp [completeCertainty, h]
+
+theorem completeCertainty_exceptionReason {σ : Recommendation → Certainty}
+    {r : Recommendation} :
+    (completeCertainty σ r).exceptionReason = r.exceptionReason := by
+  by_cases h : r.certainty = Certainty.Unknown <;> simp [completeCertainty, h]
+
+theorem completeCertainty_reviewRecord {σ : Recommendation → Certainty}
+    {r : Recommendation} :
+    (completeCertainty σ r).reviewRecord = r.reviewRecord := by
+  by_cases h : r.certainty = Certainty.Unknown <;> simp [completeCertainty, h]
+
+theorem completeCertainty_contraindications {σ : Recommendation → Certainty}
+    {r : Recommendation} :
+    (completeCertainty σ r).contraindications = r.contraindications := by
+  by_cases h : r.certainty = Certainty.Unknown <;> simp [completeCertainty, h]
+
+theorem completeCertainty_priorityOver {σ : Recommendation → Certainty}
+    {r : Recommendation} :
+    (completeCertainty σ r).priorityOver = r.priorityOver := by
+  by_cases h : r.certainty = Certainty.Unknown <;> simp [completeCertainty, h]
+
+theorem completeCertainty_applies {σ : Recommendation → Certainty}
+    {r : Recommendation} {s : State} :
+    (completeCertainty σ r).applies s = r.applies s := by
+  simp only [Recommendation.applies, completeCertainty_population,
+    completeCertainty_contraindications]
+
+/-- Resolving an `Unknown` certainty installs exactly the supplied value. -/
+theorem completeCertainty_certainty_of_unknown {σ : Recommendation → Certainty}
+    {r : Recommendation} (h : r.certainty = Certainty.Unknown) :
+    (completeCertainty σ r).certainty = σ r := by
+  unfold completeCertainty
+  rw [ite_eq_left h]
+
+/-- Conflict is unchanged by completion: it depends only on fields completion
+    preserves (`applies`, `direction`, `id`, `priorityOver`). -/
+theorem completeCertainty_conflict {σ : Recommendation → Certainty}
+    {a b : Recommendation} :
+    Conflict (completeCertainty σ a) (completeCertainty σ b) ↔ Conflict a b := by
+  simp only [Conflict, ConflictAt, completeCertainty_applies, completeCertainty_direction,
+    completeCertainty_id, completeCertainty_priorityOver]
+
+/-- Membership in a completed draft, unfolded. -/
+theorem mem_completeGuideline {σ : Recommendation → Certainty} {g : Guideline}
+    {r' : Recommendation} :
+    r' ∈ (completeGuideline σ g).recommendations ↔
+      ∃ r ∈ g.recommendations, completeCertainty σ r = r' := by
+  have hmap : (completeGuideline σ g).recommendations =
+      g.recommendations.map (completeCertainty σ) := rfl
+  rw [hmap]
+  exact List.mem_map
+
+/-- The ID list is unchanged by completion. -/
+theorem map_completeCertainty_id {σ : Recommendation → Certainty}
+    (rs : List Recommendation) :
+    (rs.map (completeCertainty σ)).map Recommendation.id = rs.map Recommendation.id := by
+  induction rs with
+  | nil => rfl
+  | cons r rs ih =>
+    simp only [List.map_cons, completeCertainty_id, ih]
+
+theorem completeGuideline_ids {σ : Recommendation → Certainty} {g : Guideline} :
+    (completeGuideline σ g).recommendations.map Recommendation.id =
+      g.recommendations.map Recommendation.id := by
+  have hmap : (completeGuideline σ g).recommendations =
+      g.recommendations.map (completeCertainty σ) := rfl
+  rw [hmap]
+  exact map_completeCertainty_id g.recommendations
+
+/-! #### Each requirement transfers from a completion back to the draft -/
+
+theorem ReqUniqueIds_of_complete {σ : Recommendation → Certainty} {g : Guideline} :
+    ReqUniqueIds (completeGuideline σ g) → ReqUniqueIds g := by
+  intro h
+  unfold ReqUniqueIds at h ⊢
+  rwa [completeGuideline_ids] at h
+
+theorem ReqQuestions_of_complete {σ : Recommendation → Certainty} {g : Guideline}
+    {qs : List String} :
+    ReqQuestions qs (completeGuideline σ g) → ReqQuestions qs g := by
+  intro h r hr
+  unfold ReqQuestions at h
+  have hmem : completeCertainty σ r ∈ (completeGuideline σ g).recommendations :=
+    mem_completeGuideline.mpr ⟨r, hr, rfl⟩
+  obtain ⟨q, hq, hqs⟩ := h _ hmem
+  refine ⟨q, ?_, hqs⟩
+  rw [completeCertainty_questionIds] at hq
+  exact hq
+
+theorem ReqGradePolicy_of_complete {σ : Recommendation → Certainty} {g : Guideline} :
+    ReqGradePolicy (completeGuideline σ g) → ReqGradePolicy g := by
+  intro h r hr hs hc
+  unfold ReqGradePolicy at h
+  have hmem : completeCertainty σ r ∈ (completeGuideline σ g).recommendations :=
+    mem_completeGuideline.mpr ⟨r, hr, rfl⟩
+  have hne : r.certainty ≠ Certainty.Unknown := by
+    rcases hc with h | h <;> simp [h]
+  have hself : completeCertainty σ r = r := completeCertainty_eq_self hne
+  have hst : (completeCertainty σ r).strength = Strength.Strong := by
+    rw [hself]; exact hs
+  have hce : (completeCertainty σ r).certainty = Certainty.Low ∨
+      (completeCertainty σ r).certainty = Certainty.VeryLow := by
+    rw [hself]; exact hc
+  obtain ⟨he, hrw⟩ := h _ hmem hst hce
+  rw [completeCertainty_exceptionReason] at he
+  rw [completeCertainty_reviewRecord] at hrw
+  exact ⟨he, hrw⟩
+
+theorem ReqRefsComplete_of_complete {σ : Recommendation → Certainty} {g : Guideline} :
+    ReqRefsComplete (completeGuideline σ g) → ReqRefsComplete g := by
+  intro h r hr e he
+  unfold ReqRefsComplete at h
+  have hmem : completeCertainty σ r ∈ (completeGuideline σ g).recommendations :=
+    mem_completeGuideline.mpr ⟨r, hr, rfl⟩
+  have he' : e ∈ (completeCertainty σ r).evidenceIds := by
+    rw [completeCertainty_evidenceIds]; exact he
+  exact h _ hmem e he'
+
+theorem ReqNoConflict_of_complete {σ : Recommendation → Certainty} {g : Guideline} :
+    ReqNoConflict (completeGuideline σ g) → ReqNoConflict g := by
+  intro h a ha b hb hab
+  unfold ReqNoConflict at h
+  have hmem_a : completeCertainty σ a ∈ (completeGuideline σ g).recommendations :=
+    mem_completeGuideline.mpr ⟨a, ha, rfl⟩
+  have hmem_b : completeCertainty σ b ∈ (completeGuideline σ g).recommendations :=
+    mem_completeGuideline.mpr ⟨b, hb, rfl⟩
+  exact h _ hmem_a _ hmem_b (completeCertainty_conflict.mpr hab)
+
+/-- If the requirements hold under the all-`Low` completion, then every
+    `Strong` recommendation whose certainty is `Unknown` already carries an
+    exception reason and a review record: resolving that unknown to `Low`
+    would otherwise fail the GRADE policy. This is the "which way it
+    resolves" content of the `pending` verdict. -/
+theorem strong_unknown_has_exception {qs : List String} {g : Guideline}
+    (hall : ∀ σ : Recommendation → Certainty, (∀ r, σ r ≠ Certainty.Unknown) →
+      MeetsRequirements qs (completeGuideline σ g))
+    {r : Recommendation} (hr : r ∈ g.recommendations)
+    (hs : r.strength = Strength.Strong) (hc : r.certainty = Certainty.Unknown) :
+    r.exceptionReason.isSome ∧ r.reviewRecord.isSome := by
+  have hmeet := hall (fun _ => Certainty.Low) (fun _ => by decide)
+  obtain ⟨_, _, hgrade, _, _⟩ := hmeet
+  unfold ReqGradePolicy at hgrade
+  have hmem : completeCertainty (fun _ => Certainty.Low) r ∈
+      (completeGuideline (fun _ => Certainty.Low) g).recommendations :=
+    mem_completeGuideline.mpr ⟨r, hr, rfl⟩
+  have hst : (completeCertainty (fun _ => Certainty.Low) r).strength =
+      Strength.Strong := by
+    rw [completeCertainty_strength]; exact hs
+  have hce : (completeCertainty (fun _ => Certainty.Low) r).certainty = Certainty.Low :=
+    completeCertainty_certainty_of_unknown hc
+  obtain ⟨he, hrw⟩ := hgrade _ hmem hst (Or.inl hce)
+  rw [completeCertainty_exceptionReason] at he
+  rw [completeCertainty_reviewRecord] at hrw
+  exact ⟨he, hrw⟩
+
+/-- Combining two non-`fail` verdicts never yields `fail`. -/
+theorem Verdict.combine_ne_fail {v₁ v₂ : Verdict}
+    (h1 : ∀ rs, v₁ ≠ .fail rs) (h2 : ∀ rs, v₂ ≠ .fail rs) :
+    ∀ rs, Verdict.combine v₁ v₂ ≠ .fail rs := by
+  intro rs h
+  cases v₁ <;> cases v₂ <;>
+    first
+      | exact h1 _ rfl
+      | exact h2 _ rfl
+      | (simp only [Verdict.combine] at h; exact Verdict.noConfusion h)
+
+/-- Under the completions hypothesis, no single recommendation fails the
+    GRADE check: `Strong` + `Low` / `VeryLow` passes by the (transferred)
+    GRADE policy, and `Strong` + `Unknown` is `pending`, never `fail`. -/
+theorem gradeVerdict_ne_fail {qs : List String} {g : Guideline}
+    (hall : ∀ σ : Recommendation → Certainty, (∀ r, σ r ≠ Certainty.Unknown) →
+      MeetsRequirements qs (completeGuideline σ g))
+    (r : Recommendation) (hr : r ∈ g.recommendations) :
+    ∀ xs, gradeVerdict r ≠ .fail xs := by
+  intro xs hfail
+  have hmeet := hall (fun _ => Certainty.High) (fun _ => by decide)
+  obtain ⟨_, _, hgrade, _, _⟩ := hmeet
+  have h3' : ReqGradePolicy g := ReqGradePolicy_of_complete hgrade
+  cases hst : r.strength with
+  | Strong =>
+    cases hce : r.certainty with
+    | High => simp [gradeVerdict, hst, hce] at hfail
+    | Moderate => simp [gradeVerdict, hst, hce] at hfail
+    | Low =>
+      have ⟨he, hrw⟩ := h3' r hr hst (Or.inl hce)
+      have hcond : (r.exceptionReason.isSome && r.reviewRecord.isSome) = true := by
+        rw [Bool.and_eq_true]; exact ⟨he, hrw⟩
+      simp only [gradeVerdict, hst, hce] at hfail
+      rw [ite_eq_left hcond] at hfail
+      cases hfail
+    | VeryLow =>
+      have ⟨he, hrw⟩ := h3' r hr hst (Or.inr hce)
+      have hcond : (r.exceptionReason.isSome && r.reviewRecord.isSome) = true := by
+        rw [Bool.and_eq_true]; exact ⟨he, hrw⟩
+      simp only [gradeVerdict, hst, hce] at hfail
+      rw [ite_eq_left hcond] at hfail
+      cases hfail
+    | Unknown =>
+      simp only [gradeVerdict, hst, hce] at hfail
+      cases hfail
+  | Conditional => simp [gradeVerdict, hst] at hfail
+
+/-- The GRADE check never fails under the completions hypothesis. -/
+theorem checkGrade_ne_fail {qs : List String} {g : Guideline}
+    (hall : ∀ σ : Recommendation → Certainty, (∀ r, σ r ≠ Certainty.Unknown) →
+      MeetsRequirements qs (completeGuideline σ g))
+    (rs : List Recommendation) (hrs : ∀ r ∈ rs, r ∈ g.recommendations) :
+    ∀ xs, checkGrade rs ≠ .fail xs := by
+  induction rs with
+  | nil => intro xs h; simp [checkGrade] at h
+  | cons r rs ih =>
+    intro xs h
+    simp only [checkGrade] at h
+    have h1 : ∀ ys, gradeVerdict r ≠ .fail ys :=
+      gradeVerdict_ne_fail hall r (hrs r List.mem_cons_self)
+    have h2 : ∀ ys, checkGrade rs ≠ .fail ys :=
+      ih (fun r' hr' => hrs r' (List.mem_cons_of_mem _ hr'))
+    exact Verdict.combine_ne_fail h1 h2 xs h
+
+/-- **Completeness (theorem H, completions form).** If the requirements hold
+    under *every* completion of the unknowns — i.e. no matter how the
+    `Unknown` certainties are resolved — then the verifier does not return
+    `fail`: every check is `pass` or `pending`. In particular an unknown is
+    never failed for being unknown (retention rule, SPEC §2), and a `Strong`
+    recommendation on an unknown certainty can only come out `pending`, with
+    its resolution recorded. -/
+theorem verify_no_fail_of_completions (qs : List String) (g : Guideline) :
+    (∀ σ : Recommendation → Certainty, (∀ r, σ r ≠ Certainty.Unknown) →
+      MeetsRequirements qs (completeGuideline σ g)) →
+    ∀ rs, verify qs g ≠ .fail rs := by
+  intro hall rs hfail
+  have hmeet := hall (fun _ => Certainty.High) (fun _ => by decide)
+  obtain ⟨h1, h2, h3, h4, h5⟩ := hmeet
+  have h1' : ReqUniqueIds g := ReqUniqueIds_of_complete h1
+  have h2' : ReqQuestions qs g := ReqQuestions_of_complete h2
+  have h3' : ReqGradePolicy g := ReqGradePolicy_of_complete h3
+  have h4' : ReqRefsComplete g := ReqRefsComplete_of_complete h4
+  have h5' : ReqNoConflict g := ReqNoConflict_of_complete h5
+  have c1 : ∀ xs, checkIdsUnique g.recommendations ≠ .fail xs := by
+    intro xs h
+    rw [(checkIdsUnique_eq_pass).mpr h1'] at h
+    cases h
+  have c2 : ∀ xs, checkQuestions qs g.recommendations ≠ .fail xs := by
+    intro xs h
+    rw [(checkQuestions_eq_pass).mpr h2'] at h
+    cases h
+  have c3 : ∀ xs, checkGrade g.recommendations ≠ .fail xs :=
+    checkGrade_ne_fail hall g.recommendations (fun r hr => hr)
+  have c4 : ∀ xs, checkRefs g ≠ .fail xs := by
+    intro xs h
+    rw [(checkRefs_eq_pass).mpr h4'] at h
+    cases h
+  have c5 : ∀ xs, checkConflicts g ≠ .fail xs := by
+    intro xs h
+    rw [(checkConflicts_eq_pass).mpr h5'] at h
+    cases h
+  unfold verify at hfail
+  exact Verdict.combine_ne_fail c1
+    (Verdict.combine_ne_fail c2
+      (Verdict.combine_ne_fail c3
+        (Verdict.combine_ne_fail c4 c5))) rs hfail
 
 /-! ## MVP smoke checks: what `verify` says about the frozen draft
 
@@ -617,11 +932,28 @@ is left untouched here. -/
     evidenceRegistry := mvpEvidenceRegistry }
 -- .pending [{ recommendationId := "R-HPV-01", ... }]
 
+-- Completions, demonstrated: the same draft with the unknown resolved to
+-- `High` passes (the two-recommendation draft has no conflict), which is
+-- the computational content of `verify_no_fail_of_completions`.
+#eval verify mvpQuestions
+  { recommendations := [{ mvpRec01 with certainty := .Unknown }, mvpRec05],
+    evidenceRegistry := mvpEvidenceRegistry }
+-- .pending [{ recommendationId := "R-HPV-01", ... }]
+#eval verify mvpQuestions
+  { recommendations :=
+      [completeCertainty (fun _ => Certainty.High)
+        { mvpRec01 with certainty := .Unknown }, mvpRec05],
+    evidenceRegistry := mvpEvidenceRegistry }
+-- .pass
+
 /-! ## Axiom audit: only the standard axioms are allowed
     (propext / Classical.choice / Quot.sound; no sorry / admit / custom axioms). -/
 
 #print axioms verify_sound
 #print axioms verify_complete
+#print axioms verify_no_fail_of_completions
+#print axioms gradeVerdict_ne_fail
+#print axioms strong_unknown_has_exception
 #print axioms allStates_complete
 #print axioms conflictBool_eq_true
 #print axioms anyConflict_exists

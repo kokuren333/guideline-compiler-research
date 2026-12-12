@@ -200,9 +200,31 @@ shows no axioms except `propext` for `applies_eq_true`.
   compile with `#print axioms` = `[propext, Classical.choice, Quot.sound]`
   only; `sorry` / `admit` / custom axioms 0; full `lake build` exit 0
   (Lean 4.36.0). `allStates_complete` (256-state coverage) also proved.
-  **Still open (not claimed, spec not weakened):** the completions form of
-  completeness — "if the requirements hold under every completion of the
-  unknowns, then `verify` does not return `fail`".
+  **Proved 2026-12-13 (kokuren-clone, lane 1; t/27 seq 8):** the completions
+  form of completeness — `verify_no_fail_of_completions`: if
+  `MeetsRequirements` holds under *every* completion of the unknowns (each
+  `Unknown` certainty resolved to a known value), then `verify` does not
+  return `fail` (every check is `pass` or `pending`). Supporting lemmas:
+  `completeCertainty` / `completeGuideline` (completion only changes
+  `certainty`; all other fields preserved), per-requirement transfer
+  (`Req*_of_complete`), `strong_unknown_has_exception` (a `Strong` +
+  `Unknown` recommendation already carries exception + review when the
+  all-`Low` completion meets the requirements — the "which way it resolves"
+  content of `pending`), `Verdict.combine_ne_fail`, `gradeVerdict_ne_fail`,
+  `checkGrade_ne_fail`. `#print axioms` = `[propext, Classical.choice,
+  Quot.sound]` only; `sorry` / `admit` / custom axioms 0. `#eval` demo:
+  the two-recommendation draft with `Unknown` certainty is `pending`, its
+  `High` completion is `pass`. Clean `lake build` (from `lake clean`) exit 0
+  with 0 errors (Lean 4.36.0). The 12 `if_pos` / `if_neg` deprecation
+  warnings are fixed (`ite_eq_left` / `ite_eq_right`); 8 "simp argument is
+  unused" linter warnings remain at `Verifier.lean:202` (`allStates_complete`) —
+  removing the flagged arguments breaks the proof (verified 2026-12-13),
+  so they are left as-is and recorded here, not hidden.
+  **Still open (not claimed, spec not weakened):** nothing in theorem H
+  remains open for the R01 / R02 / R07 / R08 / R09 scope. Open for Day 5–7
+  follow-up: R03–R06 / R10 formalisation, and the R09 modelling decision on
+  the frozen MVP draft (assay condition vs priority/exception; frozen data
+  untouched).
 
 ### 5.3 CPU-only contradiction checking
 
